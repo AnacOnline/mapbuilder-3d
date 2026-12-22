@@ -1,17 +1,19 @@
 import { useState } from "react";
 import {
   ArrowLeft,
+  Download,
   FilePlus2,
   Menu,
   PanelLeft,
   PanelRight,
 } from "lucide-react";
 import { Badge } from "../../../components/ui/Badge";
-import { ButtonLink } from "../../../components/ui/Button";
+import { Button, ButtonLink } from "../../../components/ui/Button";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { IconButton } from "../../../components/ui/IconButton";
 import { Logo } from "../../../components/ui/Logo";
 import { useBuilder } from "../../../state/builder";
+import { ExportDialog } from "../overlays/ExportDialog";
 import { ProjectDrawer } from "../overlays/ProjectDrawer";
 
 /** Top bar of the editor: identity, project menu, panel toggles and exit. */
@@ -19,6 +21,7 @@ export function BuilderTopBar() {
   const { state, dispatch } = useBuilder();
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const objectCount = state.objects.length;
 
@@ -90,6 +93,14 @@ export function BuilderTopBar() {
             onClick={() => dispatch({ type: "toggle-panel", panel: "right" })}
           />
           <span className="builder-topbar__divider" aria-hidden="true" />
+          <Button
+            variant="primary"
+            size="sm"
+            iconLeft={<Download size={15} />}
+            onClick={() => setExportOpen(true)}
+          >
+            Export
+          </Button>
           <ButtonLink
             to="/"
             variant="ghost"
@@ -106,6 +117,10 @@ export function BuilderTopBar() {
           onClose={() => setProjectMenuOpen(false)}
           onRequestNewProject={requestNewProject}
         />
+      ) : null}
+
+      {exportOpen ? (
+        <ExportDialog onClose={() => setExportOpen(false)} />
       ) : null}
 
       <ConfirmDialog

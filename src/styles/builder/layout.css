@@ -282,6 +282,22 @@
     --topbar-height: 44px;
   }
 
+  .builder-topbar {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .builder-topbar__group {
+    gap: 4px;
+  }
+
+  .builder-topbar .btn--sm {
+    min-height: 32px;
+    padding: 0 9px;
+    gap: 6px;
+    font-size: 0.78rem;
+  }
+
   .builder-topbar__badge,
   .builder-topbar__divider {
     display: none;
