@@ -2,6 +2,7 @@ import {
   Box,
   ChevronRight,
   Keyboard,
+  Mountain,
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
@@ -9,6 +10,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { useBuilder, type InspectorTab } from "../../../state/builder";
 import { GuideTab } from "./GuideTab";
 import { ObjectTab } from "./ObjectTab";
+import { TerrainTab } from "./TerrainTab";
 import { ToolOptions } from "./ToolOptions";
 import { ViewSettingsTab } from "./ViewSettingsTab";
 
@@ -20,11 +22,13 @@ interface InspectorTabDefinition {
 
 const INSPECTOR_TABS: InspectorTabDefinition[] = [
   { id: "view", label: "View", icon: SlidersHorizontal },
+  { id: "terrain", label: "Terrain", icon: Mountain },
   { id: "object", label: "Object", icon: Box },
   { id: "guide", label: "Guide", icon: Keyboard },
 ];
 
 function ActiveTab({ tab }: { tab: InspectorTab }) {
+  if (tab === "terrain") return <TerrainTab />;
   if (tab === "object") return <ObjectTab />;
   if (tab === "guide") return <GuideTab />;
   return <ViewSettingsTab />;

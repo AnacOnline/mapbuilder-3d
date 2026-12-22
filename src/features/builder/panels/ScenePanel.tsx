@@ -1,11 +1,25 @@
-import { ChevronLeft, Eye, EyeOff, Layers } from "lucide-react";
+import { ChevronLeft, Eye, EyeOff, Layers, Mountain } from "lucide-react";
+import { Button } from "../../../components/ui/Button";
 import { IconButton } from "../../../components/ui/IconButton";
 import { useBuilder } from "../../../state/builder";
+import { getTerrainPreset } from "../../../terrain";
 import { OBJECT_KIND_ICONS } from "../objectCatalog";
+import { TERRAIN_STATUS_LABELS } from "../terrainStatus";
 
-/** Left utility panel: scene outliner and project facts (Blender-style). */
+/** Left utility panel: scene outliner, terrain summary and project facts. */
 export function ScenePanel() {
   const { state, dispatch } = useBuilder();
+  const { terrain } = state;
+  const terrainPreset = getTerrainPreset(terrain.settings.preset);
+  const terrainStatus = terrain.enabled ? terrain.status : "idle";
+  const terrainStats = terrain.data?.stats ?? null;
+
+  const editTerrain = () => {
+    dispatch({ type: "set-inspector-tab", tab: "terrain" });
+    if (!state.panels.right) {
+      dispatch({ type: "set-panel", panel: "right", open: true });
+    }
+  };
 
   return (
     <aside className="side-panel scene-panel" aria-label="Scene panel">
@@ -100,6 +114,55 @@ export function ScenePanel() {
               })}
             </ul>
           )}
+        </section>
+
+        <section
+          className="panel-section"
+          aria-labelledby="terrain-summary-heading"
+        >
+          <div className="panel-section__header">
+            <span id="terrain-summary-heading">Terrain</span>
+            <span className={`terrain-status terrain-status--${terrainStatus}`}>
+              <span className="terrain-status__dot" aria-hidden="true" />
+              {TERRAIN_STATUS_LABELS[terrainStatus]}
+            </span>
+          </div>
+
+          <div className="terrain-card">
+            <span
+              className={`terrain-card__thumb terrain-preset--${terrainPreset.id}`}
+              aria-hidden="true"
+            />
+            <div className="terrain-card__copy">
+              <p className="terrain-card__title">{terrainPreset.label}</p>
+              <p className="terrain-card__meta">
+                Seed {terrain.settings.seed} · relief{" "}
+                {terrain.settings.heightScale.toFixed(1)} u
+              </p>
+              {terrainStats ? (
+                <p className="terrain-card__meta">
+                  {Math.round(terrainStats.landShare * 100)}% land ·{" "}
+                  {terrainStats.riverCells} river cells
+                </p>
+              ) : (
+                <p className="terrain-card__meta">
+                  {terrain.enabled
+                    ? "Generating heightfield…"
+                    : "Terrain layer hidden"}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            className="terrain-card__action"
+            iconLeft={<Mountain size={14} />}
+            onClick={editTerrain}
+          >
+            Edit terrain
+          </Button>
         </section>
 
         <section className="panel-section" aria-labelledby="project-heading">

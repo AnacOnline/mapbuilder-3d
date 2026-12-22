@@ -1,3 +1,4 @@
+import type { TerrainData, TerrainSettings } from "../../terrain/types";
 import type {
   ObjectColor,
   PrimitiveShape,
@@ -17,7 +18,7 @@ export type BuilderTool =
   | "extrude";
 
 /** Tabs shown in the right-hand Properties panel. */
-export type InspectorTab = "object" | "view" | "guide";
+export type InspectorTab = "view" | "terrain" | "object" | "guide";
 
 /** Toggleable display options for the 3D viewport. */
 export interface ViewportSettings {
@@ -29,6 +30,26 @@ export interface ViewportSettings {
 export interface PanelVisibility {
   left: boolean;
   right: boolean;
+}
+
+/* --------------------------------------------------------------------------
+   Terrain layer
+   -------------------------------------------------------------------------- */
+
+export type TerrainStatus = "idle" | "generating" | "ready" | "error";
+
+/**
+ * Builder-owned terrain slice. The worker result is stored as typed arrays;
+ * React never mutates it, it only swaps references when a fresh field lands.
+ */
+export interface TerrainState {
+  enabled: boolean;
+  status: TerrainStatus;
+  settings: TerrainSettings;
+  /** Latest generation request id; replies with an older id are ignored. */
+  requestId: number;
+  data: TerrainData | null;
+  error: string | null;
 }
 
 /* --------------------------------------------------------------------------
@@ -80,6 +101,7 @@ export interface BuilderState {
   activeShape: PrimitiveShape;
   /** Height of the next extrusion, in world units. */
   extrudeHeight: number;
+  terrain: TerrainState;
   objects: SceneObject[];
   selectedId: string | null;
 }
@@ -98,6 +120,14 @@ export type BuilderAction =
   | { type: "set-extrude-height"; height: number }
   | { type: "rename-project"; name: string }
   | { type: "new-project" }
+  | { type: "set-terrain-enabled"; enabled: boolean }
+  | {
+      type: "update-terrain-settings";
+      changes: Partial<TerrainSettings>;
+    }
+  | { type: "terrain-ready"; requestId: number; data: TerrainData }
+  | { type: "terrain-error"; requestId: number; message: string }
+  | { type: "terrain-retry" }
   | { type: "add-object"; object: SceneObject }
   | { type: "select-object"; id: string | null }
   | { type: "remove-object"; id: string }

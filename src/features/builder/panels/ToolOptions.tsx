@@ -6,6 +6,7 @@ import {
   createPlacementObject,
   useBuilder,
 } from "../../../state/builder";
+import { sampleTerrainSupportY } from "../../../terrain";
 import { SHAPE_OPTIONS } from "../objectCatalog";
 import { getToolById } from "../tools";
 
@@ -34,9 +35,14 @@ export function ToolOptions() {
 
   const placeAtCenter = () => {
     const kind = state.activeTool === "plane" ? "plane" : activeShape.id;
+    const terrain = state.terrain;
+    const baseY =
+      terrain.enabled && terrain.data
+        ? Math.round(sampleTerrainSupportY(terrain.data, 0, 0) * 100) / 100
+        : 0;
     dispatch({
       type: "add-object",
-      object: createPlacementObject(kind, state.objects, { x: 0, z: 0 }),
+      object: createPlacementObject(kind, state.objects, { x: 0, z: 0 }, baseY),
     });
   };
 

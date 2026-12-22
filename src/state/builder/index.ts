@@ -25,5 +25,7 @@ export type {
   SceneObjectPatch,
   SceneSize,
   SceneVector3,
+  TerrainState,
+  TerrainStatus,
   ViewportSettings,
 } from "./types";

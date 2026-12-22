@@ -5,6 +5,7 @@ import { ToolRail } from "./layout/ToolRail";
 import { InspectorPanel } from "./panels/InspectorPanel";
 import { ScenePanel } from "./panels/ScenePanel";
 import { useBuilderShortcuts } from "./useBuilderShortcuts";
+import { useTerrainGeneration } from "./useTerrainGeneration";
 import { ViewportStage } from "./viewport/ViewportStage";
 
 /**
@@ -14,6 +15,7 @@ import { ViewportStage } from "./viewport/ViewportStage";
 export function BuilderWorkspace() {
   const { state } = useBuilder();
   useBuilderShortcuts();
+  useTerrainGeneration();
 
   return (
     <div className="builder-app">

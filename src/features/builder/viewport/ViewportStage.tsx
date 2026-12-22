@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Sun, TriangleAlert } from "lucide-react";
 import { createPlacementObject, useBuilder } from "../../../state/builder";
+import { sampleTerrainSupportY } from "../../../terrain";
 import {
   createViewportEngine,
   type GroundPoint,
   type ViewportEngine,
 } from "../../../three/viewport";
 import { getToolById } from "../tools";
+
+function roundTo(value: number, decimals = 2): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
 
 /**
  * React host for the Three.js canvas.
@@ -56,9 +62,20 @@ export function ViewportStage() {
           const current = stateRef.current;
           const kind =
             current.activeTool === "plane" ? "plane" : current.activeShape;
+          const terrain = current.terrain;
+          // Rest the new object on the island (or water) when terrain is on.
+          const baseY =
+            terrain.enabled && terrain.data
+              ? roundTo(sampleTerrainSupportY(terrain.data, point.x, point.z))
+              : 0;
           dispatch({
             type: "add-object",
-            object: createPlacementObject(kind, current.objects, point),
+            object: createPlacementObject(
+              kind,
+              current.objects,
+              point,
+              baseY,
+            ),
           });
         },
       });
@@ -85,6 +102,11 @@ export function ViewportStage() {
   useEffect(() => {
     engineRef.current?.syncScene(state.objects, state.selectedId);
   }, [state.objects, state.selectedId]);
+
+  // Swap the terrain heightfield whenever a worker result or toggle lands.
+  useEffect(() => {
+    engineRef.current?.syncTerrain(state.terrain.data, state.terrain.enabled);
+  }, [state.terrain.data, state.terrain.enabled]);
 
   // Tell the engine which tool receives canvas clicks and drives the gizmo.
   useEffect(() => {

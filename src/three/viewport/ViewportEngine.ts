@@ -14,6 +14,7 @@ import type {
   TransformControls,
   TransformControlsMode,
 } from "three/examples/jsm/controls/TransformControls.js";
+import type { TerrainData } from "../../terrain/types";
 import type { BuilderTool, SceneObject } from "../../state/builder";
 import { createTransformGizmo } from "../interaction/createTransformGizmo";
 import {
@@ -27,6 +28,10 @@ import {
 } from "../objects/createObjectMesh";
 import { updateObjectMesh } from "../objects/updateObjectMesh";
 import { disposeObject3D } from "../shared/disposeObject3D";
+import {
+  createTerrainSurface,
+  type TerrainSurface,
+} from "../terrain/createTerrainSurface";
 import { createViewportCamera } from "./createCamera";
 import { createViewportControls } from "./createControls";
 import { createViewportLighting, type ViewportLighting } from "./createLighting";
@@ -89,6 +94,7 @@ export class ViewportEngine {
   private readonly objectMeshes = new Map<string, SceneObjectMesh>();
   private readonly bounds = new Box3();
   private selectionBox: BoxHelper | null = null;
+  private terrain: TerrainSurface | null = null;
 
   private activeTool: BuilderTool = "select";
   private selectedId: string | null = null;
@@ -188,6 +194,29 @@ export class ViewportEngine {
     this.updateTransformControls();
   }
 
+  /**
+   * Mirror the builder's terrain slice onto the scene. The heightfield mesh is
+   * built once and rebuilt in place when a new worker result lands; disabling
+   * the layer simply hides it so re-enabling is instant.
+   */
+  syncTerrain(data: TerrainData | null, enabled: boolean): void {
+    if (!data) {
+      this.disposeTerrain();
+      return;
+    }
+
+    if (!this.terrain) {
+      this.terrain = createTerrainSurface(data);
+      this.terrain.setWireframe(this.wireframeEnabled);
+      this.terrain.root.visible = enabled;
+      this.scene.add(this.terrain.root);
+      return;
+    }
+
+    this.terrain.root.visible = enabled;
+    this.terrain.update(data);
+  }
+
   /** Switch tool: toggles the gizmo mode and what a canvas click does. */
   setActiveTool(tool: BuilderTool): void {
     this.activeTool = tool;
@@ -204,12 +233,13 @@ export class ViewportEngine {
     this.stage.axes.visible = visible;
   }
 
-  /** Toggle wireframe rendering on scene objects (helpers are untouched). */
+  /** Toggle wireframe rendering on scene objects and terrain (helpers untouched). */
   setWireframe(enabled: boolean): void {
     this.wireframeEnabled = enabled;
     for (const mesh of this.objectMeshes.values()) {
       mesh.material.wireframe = enabled;
     }
+    this.terrain?.setWireframe(enabled);
   }
 
   /** Stop the loop and free every GPU resource and DOM node. */
@@ -232,6 +262,7 @@ export class ViewportEngine {
     this.controls.dispose();
 
     this.disposeSelectionBox();
+    this.disposeTerrain();
 
     for (const mesh of this.objectMeshes.values()) {
       this.scene.remove(mesh);
@@ -298,7 +329,8 @@ export class ViewportEngine {
     const canvas = this.renderer.domElement;
 
     if (this.activeTool === "plane" || this.activeTool === "shape") {
-      const point = pickGroundPoint(this.camera, canvas, event);
+      const terrainMesh = this.terrain?.root.visible ? this.terrain.mesh : null;
+      const point = pickGroundPoint(this.camera, canvas, event, terrainMesh);
       if (point) this.callbacks.onPlace(point);
       return;
     }
@@ -400,6 +432,14 @@ export class ViewportEngine {
     this.scene.remove(this.selectionBox);
     disposeObject3D(this.selectionBox);
     this.selectionBox = null;
+  }
+
+  private disposeTerrain(): void {
+    if (!this.terrain) return;
+
+    this.scene.remove(this.terrain.root);
+    this.terrain.dispose();
+    this.terrain = null;
   }
 
   /* ------------------------------------------------------------------------

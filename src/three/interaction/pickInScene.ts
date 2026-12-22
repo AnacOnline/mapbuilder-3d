@@ -53,24 +53,42 @@ export function pickObjectId(
 }
 
 /**
- * Intersect the pointer ray with the ground plane and snap the hit to the
- * nearest grid intersection. Returns null for sky clicks or far-off points.
+ * Intersect the pointer ray with the terrain (when present) or the flat ground
+ * plane and snap the hit to the nearest grid cell. Returns null for sky clicks
+ * or far-off points.
  */
 export function pickGroundPoint(
   camera: Camera,
   canvas: HTMLCanvasElement,
   event: PointerEvent,
+  terrain?: Object3D | null,
 ): GroundPoint | null {
   if (!setRayFromPointer(camera, canvas, event)) return null;
 
-  const hit = raycaster.ray.intersectPlane(groundPlane, groundHit);
-  if (!hit) return null;
+  let hitX: number;
+  let hitZ: number;
+
+  // Clicks on the island land on its real surface; everything else falls back
+  // to the flat stage ground.
+  const terrainHit = terrain
+    ? raycaster.intersectObject(terrain, false)[0]
+    : undefined;
+  if (terrainHit) {
+    hitX = terrainHit.point.x;
+    hitZ = terrainHit.point.z;
+  } else {
+    const hit = raycaster.ray.intersectPlane(groundPlane, groundHit);
+    if (!hit) return null;
+    hitX = hit.x;
+    hitZ = hit.z;
+  }
+
   if (
-    Math.abs(hit.x) > PLACEMENT_HALF_EXTENT ||
-    Math.abs(hit.z) > PLACEMENT_HALF_EXTENT
+    Math.abs(hitX) > PLACEMENT_HALF_EXTENT ||
+    Math.abs(hitZ) > PLACEMENT_HALF_EXTENT
   ) {
     return null;
   }
 
-  return { x: Math.round(hit.x), z: Math.round(hit.z) };
+  return { x: Math.round(hitX), z: Math.round(hitZ) };
 }

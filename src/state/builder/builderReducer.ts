@@ -1,4 +1,8 @@
 import {
+  DEFAULT_TERRAIN_SETTINGS,
+  normalizeTerrainSettings,
+} from "../../terrain/settings";
+import {
   DEFAULT_EXTRUDE_HEIGHT,
   DEFAULT_PROJECT_NAME,
   MAX_PROJECT_NAME_LENGTH,
@@ -29,6 +33,16 @@ export function builderReducer(
         inspectorTab: "view",
         activeShape: "box",
         extrudeHeight: DEFAULT_EXTRUDE_HEIGHT,
+        // Keep the last heightfield visible until the fresh one lands so the
+        // viewport never flashes empty during a reset.
+        terrain: {
+          ...state.terrain,
+          enabled: true,
+          settings: DEFAULT_TERRAIN_SETTINGS,
+          status: "generating",
+          requestId: state.terrain.requestId + 1,
+          error: null,
+        },
         objects: [],
         selectedId: null,
       };
@@ -65,6 +79,95 @@ export function builderReducer(
         ...state,
         extrudeHeight: Math.min(12, Math.max(0.1, action.height)),
       };
+
+    case "set-terrain-enabled": {
+      const { terrain } = state;
+      if (terrain.enabled === action.enabled) return state;
+
+      return {
+        ...state,
+        terrain: action.enabled
+          ? {
+              ...terrain,
+              enabled: true,
+              status: "generating",
+              requestId: terrain.requestId + 1,
+              error: null,
+            }
+          : { ...terrain, enabled: false, status: "idle", error: null },
+      };
+    }
+
+    case "update-terrain-settings": {
+      const current = state.terrain.settings;
+      const next = normalizeTerrainSettings({ ...current, ...action.changes });
+      if (
+        next.preset === current.preset &&
+        next.seed === current.seed &&
+        next.heightScale === current.heightScale
+      ) {
+        return state;
+      }
+
+      return {
+        ...state,
+        terrain: {
+          ...state.terrain,
+          settings: next,
+          status: state.terrain.enabled ? "generating" : "idle",
+          requestId: state.terrain.requestId + 1,
+          error: null,
+        },
+      };
+    }
+
+    case "terrain-ready": {
+      const { terrain } = state;
+      // Stale-request guard: only the newest request may update the field.
+      if (
+        !terrain.enabled ||
+        terrain.status !== "generating" ||
+        terrain.requestId !== action.requestId
+      ) {
+        return state;
+      }
+
+      return {
+        ...state,
+        terrain: { ...terrain, status: "ready", data: action.data, error: null },
+      };
+    }
+
+    case "terrain-error": {
+      const { terrain } = state;
+      if (
+        !terrain.enabled ||
+        terrain.status !== "generating" ||
+        terrain.requestId !== action.requestId
+      ) {
+        return state;
+      }
+
+      return {
+        ...state,
+        terrain: { ...terrain, status: "error", error: action.message },
+      };
+    }
+
+    case "terrain-retry": {
+      const { terrain } = state;
+      if (!terrain.enabled || terrain.status === "generating") return state;
+
+      return {
+        ...state,
+        terrain: {
+          ...terrain,
+          status: "generating",
+          requestId: terrain.requestId + 1,
+          error: null,
+        },
+      };
+    }
 
     case "add-object":
       return {

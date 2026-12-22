@@ -5,6 +5,7 @@ import {
   FilePlus2,
   FolderOpen,
   Keyboard,
+  Mountain,
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,12 @@ const WORKSPACE_LINKS: WorkspaceLink[] = [
     title: "View settings",
     description: "Grid, axes and wireframe display",
     icon: SlidersHorizontal,
+  },
+  {
+    tab: "terrain",
+    title: "Terrain generator",
+    description: "Presets, seed, relief and heightfield stats",
+    icon: Mountain,
   },
   {
     tab: "object",

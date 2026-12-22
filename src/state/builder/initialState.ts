@@ -1,3 +1,4 @@
+import { DEFAULT_TERRAIN_SETTINGS } from "../../terrain/settings";
 import type { BuilderState } from "./types";
 
 const WIDE_SCREEN_QUERY = "(min-width: 961px)";
@@ -29,6 +30,15 @@ export function createInitialBuilderState(): BuilderState {
     },
     activeShape: "box",
     extrudeHeight: DEFAULT_EXTRUDE_HEIGHT,
+    terrain: {
+      enabled: true,
+      // The worker effect sees "generating" on mount and posts request 0.
+      status: "generating",
+      settings: DEFAULT_TERRAIN_SETTINGS,
+      requestId: 0,
+      data: null,
+      error: null,
+    },
     objects: [],
     selectedId: null,
   };

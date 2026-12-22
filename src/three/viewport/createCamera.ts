@@ -7,7 +7,8 @@ import { PerspectiveCamera } from "three";
 export function createViewportCamera(aspect: number): PerspectiveCamera {
   // field of view (degrees), aspect ratio (width / height), near clip, far clip
   const camera = new PerspectiveCamera(44, aspect, 0.1, 400);
-  camera.position.set(9.5, 7.8, 11.5);
+  // Framed so the whole generated island and its shoreline fit comfortably.
+  camera.position.set(13.5, 10.5, 16.5);
   camera.lookAt(0, 0.75, 0);
   return camera;
 }

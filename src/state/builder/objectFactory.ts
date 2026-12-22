@@ -107,15 +107,27 @@ export function createSceneObject(
   };
 }
 
-/** Create a selected placement draft for the shape or plane tools. */
+/**
+ * Create a selected placement draft for the shape or plane tools.
+ * `baseY` is the ground height under the clicked point (terrain or water), so
+ * objects rest on the surface instead of sinking into the sea floor.
+ */
 export function createPlacementObject(
   kind: SceneObjectKind,
   objects: readonly SceneObject[],
   point: { x: number; z: number },
+  baseY = 0,
 ): SceneObject {
-  return createSceneObject(kind, objects, {
+  const object = createSceneObject(kind, objects, {
     position: { x: point.x, z: point.z },
   });
+
+  if (baseY === 0) return object;
+
+  return {
+    ...object,
+    position: { ...object.position, y: round(object.position.y + baseY) },
+  };
 }
 
 /** Copy an object, nudged one grid cell and selected for quick iteration. */
