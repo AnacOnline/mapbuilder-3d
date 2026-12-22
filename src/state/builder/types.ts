@@ -96,6 +96,8 @@ export type BuilderAction =
     }
   | { type: "set-active-shape"; shape: PrimitiveShape }
   | { type: "set-extrude-height"; height: number }
+  | { type: "rename-project"; name: string }
+  | { type: "new-project" }
   | { type: "add-object"; object: SceneObject }
   | { type: "select-object"; id: string | null }
   | { type: "remove-object"; id: string }

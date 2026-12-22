@@ -1,3 +1,8 @@
+import {
+  DEFAULT_EXTRUDE_HEIGHT,
+  DEFAULT_PROJECT_NAME,
+  MAX_PROJECT_NAME_LENGTH,
+} from "./initialState";
 import type { BuilderAction, BuilderState } from "./types";
 
 /** Pure reducer — every workspace change goes through one of these actions. */
@@ -8,6 +13,25 @@ export function builderReducer(
   switch (action.type) {
     case "set-tool":
       return { ...state, activeTool: action.tool };
+
+    case "rename-project": {
+      const name = action.name.trim().slice(0, MAX_PROJECT_NAME_LENGTH);
+      if (!name) return state;
+      return { ...state, projectName: name };
+    }
+
+    case "new-project":
+      // Start with a clean scene; keep panel and viewport prefs as user settings.
+      return {
+        ...state,
+        projectName: DEFAULT_PROJECT_NAME,
+        activeTool: "select",
+        inspectorTab: "view",
+        activeShape: "box",
+        extrudeHeight: DEFAULT_EXTRUDE_HEIGHT,
+        objects: [],
+        selectedId: null,
+      };
 
     case "set-inspector-tab":
       return { ...state, inspectorTab: action.tab };

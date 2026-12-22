@@ -25,9 +25,16 @@
   pointer-events: none;
 }
 
-.landing > * {
+/* Lift content above the ::before grid backdrop without turning the sticky
+   site header back into a static box. */
+.landing > :not(.site-header) {
   position: relative;
   z-index: 1;
+}
+
+/* Keep anchored sections clear of the sticky site header. */
+.landing section[id] {
+  scroll-margin-top: var(--header-height);
 }
 
 /* --------------------------------------------------------------------------

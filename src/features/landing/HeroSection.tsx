@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowRight, Check } from "lucide-react";
 import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
+import { scrollToSection } from "../../utils/scrollToSection";
 import { TerrainArtwork } from "./TerrainArtwork";
 
 const PROOF_POINTS = [
@@ -8,13 +9,6 @@ const PROOF_POINTS = [
   "GLB · OBJ · 4K JPEG",
   "Open source on GitHub",
 ] as const;
-
-function scrollToWorkflow() {
-  document.getElementById("workflow")?.scrollIntoView({
-    behavior: "smooth",
-    block: "start",
-  });
-}
 
 export function HeroSection() {
   return (
@@ -49,7 +43,7 @@ export function HeroSection() {
             <Button
               variant="secondary"
               size="lg"
-              onClick={scrollToWorkflow}
+              onClick={() => scrollToSection("workflow")}
               iconRight={<ArrowDown size={17} strokeWidth={2.2} />}
             >
               See how it works

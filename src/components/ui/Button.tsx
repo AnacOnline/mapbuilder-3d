@@ -1,7 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 interface CommonButtonProps {
@@ -14,7 +14,7 @@ interface CommonButtonProps {
 }
 
 type ButtonProps = CommonButtonProps &
-  Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className">;
+  Omit<ComponentPropsWithRef<"button">, "children" | "className">;
 
 type ButtonLinkProps = CommonButtonProps &
   Omit<LinkProps, "children" | "className" | "to"> & {
@@ -62,10 +62,12 @@ export function Button({
   iconLeft,
   iconRight,
   type = "button",
+  ref,
   ...buttonProps
 }: ButtonProps) {
   return (
     <button
+      ref={ref}
       type={type}
       className={getButtonClassName(variant, size, className)}
       {...buttonProps}

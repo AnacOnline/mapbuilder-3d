@@ -1,4 +1,9 @@
 export { BuilderProvider } from "./BuilderProvider";
+export {
+  DEFAULT_EXTRUDE_HEIGHT,
+  DEFAULT_PROJECT_NAME,
+  MAX_PROJECT_NAME_LENGTH,
+} from "./initialState";
 export { useBuilder } from "./useBuilder";
 export {
   createDuplicateObject,

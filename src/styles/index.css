@@ -8,5 +8,6 @@
 @import "./components.css";
 @import "./builder/panels.css";
 @import "./builder/viewport.css";
+@import "./builder/overlays.css";
 @import "./builder/layout.css";
 @import "./landing.css";

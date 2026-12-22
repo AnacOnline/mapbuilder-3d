@@ -1,0 +1,13 @@
+/* ==========================================================================
+   Builder overlays — project drawer content inside the shared Dialog
+   ========================================================================== */
+
+.project-rename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-rename .text-field {
+  flex: 1 1 auto;
+}
