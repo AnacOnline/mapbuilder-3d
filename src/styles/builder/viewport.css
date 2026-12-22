@@ -1,37 +1,36 @@
 /* ==========================================================================
-   Builder viewport — placeholder stage, replaced by the Three.js canvas host
+   Builder viewport — Three.js canvas host, HUD chips and WebGL fallback
    ========================================================================== */
 
 .viewport-stage {
   position: relative;
-  display: flex;
   flex: 1 1 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
   min-width: 0;
   overflow: hidden;
-  padding: 24px;
-  background:
-    radial-gradient(70% 60% at 50% 42%, rgba(122, 217, 210, 0.07), transparent 70%),
-    radial-gradient(60% 50% at 78% 16%, rgba(244, 172, 98, 0.05), transparent 70%),
-    linear-gradient(180deg, #0c1c17 0%, #07120f 100%);
-  color: var(--color-text-soft);
-  text-align: center;
+  background: #0b1714;
 }
 
-.viewport-stage__grid {
+.viewport-canvas-host {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(232, 241, 235, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(232, 241, 235, 0.045) 1px, transparent 1px);
-  background-position: center;
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 78% 72% at 50% 52%, #000 26%, transparent 78%);
-  pointer-events: none;
 }
+
+.viewport-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.viewport-canvas:active {
+  cursor: grabbing;
+}
+
+/* --------------------------------------------------------------------------
+   HUD chips
+   -------------------------------------------------------------------------- */
 
 .viewport-stage__overlay {
   position: absolute;
@@ -69,62 +68,79 @@
   right: 12px;
 }
 
-.viewport-stage__center {
-  position: relative;
+.viewport-stage__overlay--tool {
+  top: auto;
+  bottom: 12px;
+  left: 12px;
+  border-color: rgba(244, 172, 98, 0.24);
+  background: rgba(15, 31, 26, 0.86);
+  color: var(--color-amber-bright);
+}
+
+/* --------------------------------------------------------------------------
+   WebGL fallback
+   -------------------------------------------------------------------------- */
+
+.viewport-fallback {
+  position: absolute;
+  inset: 0;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  max-width: 420px;
-  padding: 26px 28px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: rgba(10, 23, 19, 0.62);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(8px);
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background:
+    radial-gradient(70% 60% at 50% 42%, rgba(122, 217, 210, 0.07), transparent 70%),
+    linear-gradient(180deg, #0c1c17 0%, #07120f 100%);
+  text-align: center;
 }
 
-.viewport-stage__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 11px;
-  border: 1px solid rgba(244, 172, 98, 0.24);
-  border-radius: var(--radius-pill);
-  background: var(--color-amber-soft);
-  color: var(--color-amber-bright);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  line-height: 1.2;
-  text-transform: uppercase;
+.viewport-fallback__icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 4px;
+  place-items: center;
+  border: 1px solid rgba(255, 139, 126, 0.24);
+  border-radius: 12px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
-.viewport-stage__title {
+.viewport-fallback__title {
   color: var(--color-text);
-  font-size: clamp(1.25rem, 2vw, 1.6rem);
-  letter-spacing: -0.025em;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
-.viewport-stage__text {
-  max-width: 36ch;
+.viewport-fallback__text {
+  max-width: 42ch;
   color: var(--color-text-muted);
-  font-size: 0.84rem;
-  line-height: 1.65;
+  font-size: 0.8rem;
+  line-height: 1.6;
 }
 
 @media (max-width: 640px) {
-  .viewport-stage {
-    padding: 64px 14px 20px;
+  .viewport-stage__overlay {
+    top: 10px;
+    padding: 4px 8px;
+    font-size: 0.55rem;
+  }
+
+  .viewport-stage__overlay--tl {
+    left: 10px;
   }
 
   .viewport-stage__overlay--tr {
     display: none;
   }
 
-  .viewport-stage__center {
-    padding: 20px 18px;
+  .viewport-stage__overlay--tool {
+    top: auto;
+    bottom: 10px;
+    left: 10px;
   }
 }
