@@ -1,0 +1,381 @@
+/* ==========================================================================
+   Builder side panels — shared panel chrome, outliner, properties tabs
+   ========================================================================== */
+
+.side-panel {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--color-text-soft);
+}
+
+.scene-panel {
+  width: var(--scene-panel-width);
+  border-right: 1px solid var(--color-border);
+  background: linear-gradient(180deg, #0d1c17 0%, #0b1814 100%);
+}
+
+.inspector-panel {
+  width: var(--inspector-panel-width);
+  border-left: 1px solid var(--color-border);
+  background: linear-gradient(180deg, #0f1f1a 0%, #0b1814 100%);
+}
+
+/* --------------------------------------------------------------------------
+   Panel chrome
+   -------------------------------------------------------------------------- */
+
+.panel-header {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 40px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.panel-header__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.panel-header__title svg {
+  color: var(--color-amber);
+  flex-shrink: 0;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 0 14px;
+}
+
+.panel-section {
+  padding: 12px 14px 14px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.panel-section:last-of-type {
+  border-bottom: 0;
+}
+
+.panel-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.panel-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-muted);
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+}
+
+.panel-hint {
+  margin: 12px 14px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.022);
+  color: var(--color-text-faint);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+
+.panel-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--color-border-soft);
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.panel-footer__dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-moss);
+}
+
+/* --------------------------------------------------------------------------
+   Empty states
+   -------------------------------------------------------------------------- */
+
+.outliner-empty,
+.inspector-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 16px;
+  border: 1px dashed rgba(232, 241, 235, 0.13);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.018);
+  text-align: center;
+}
+
+.inspector-empty {
+  margin-top: 10px;
+  padding: 30px 18px;
+}
+
+.outliner-empty__icon,
+.inspector-empty__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 4px;
+  place-items: center;
+  border: 1px solid rgba(122, 217, 210, 0.18);
+  border-radius: 10px;
+  background: var(--color-teal-soft);
+  color: var(--color-teal);
+}
+
+.inspector-empty__icon {
+  border-color: rgba(244, 172, 98, 0.2);
+  background: var(--color-amber-soft);
+  color: var(--color-amber);
+}
+
+.outliner-empty__title,
+.inspector-empty__title {
+  color: var(--color-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.outliner-empty__text,
+.inspector-empty__text {
+  max-width: 30ch;
+  color: var(--color-text-muted);
+  font-size: 0.74rem;
+  line-height: 1.55;
+}
+
+/* --------------------------------------------------------------------------
+   Definition rows (project facts, camera info, shortcuts)
+   -------------------------------------------------------------------------- */
+
+.panel-facts,
+.guide-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.panel-facts__row,
+.guide-rows__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.panel-facts__row:first-child,
+.guide-rows__row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.panel-facts__row:last-child,
+.guide-rows__row:last-child {
+  padding-bottom: 0;
+}
+
+.panel-facts__row {
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.panel-facts dt {
+  flex-shrink: 0;
+  color: var(--color-text-faint);
+}
+
+.panel-facts dd {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.guide-rows__row {
+  align-items: center;
+}
+
+.guide-rows dt {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
+.guide-rows dd {
+  margin: 0;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--color-text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Properties tabs
+   -------------------------------------------------------------------------- */
+
+.panel-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--color-border-soft);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.panel-tab {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 6px 7px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.panel-tab:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-text);
+}
+
+.panel-tab.is-active {
+  border-bottom-color: var(--color-amber);
+  background: rgba(244, 172, 98, 0.07);
+  color: var(--color-amber-bright);
+}
+
+.panel-tab svg {
+  flex-shrink: 0;
+}
+
+.panel-tab:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: -2px;
+}
+
+.tab-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Guide tab content
+   -------------------------------------------------------------------------- */
+
+.guide-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-tools__item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+
+.guide-tools__icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--color-text-soft);
+}
+
+.guide-tools__name {
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.guide-tools__text {
+  margin-top: 1px;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}

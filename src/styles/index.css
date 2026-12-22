@@ -6,5 +6,7 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./components.css";
+@import "./builder/panels.css";
+@import "./builder/viewport.css";
+@import "./builder/layout.css";
 @import "./landing.css";
-@import "./builder.css";
