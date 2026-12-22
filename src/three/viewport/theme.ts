@@ -15,4 +15,6 @@ export const VIEWPORT_THEME = {
   groundLight: 0x0b1c17,
   keyLight: 0xfff1dc,
   rimLight: 0x7ad9d2,
+  gizmoActive: 0xf4ac62,
+  selection: 0xfff4dc,
 } as const;

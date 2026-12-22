@@ -4,6 +4,7 @@ import { StatusBar } from "./layout/StatusBar";
 import { ToolRail } from "./layout/ToolRail";
 import { InspectorPanel } from "./panels/InspectorPanel";
 import { ScenePanel } from "./panels/ScenePanel";
+import { useBuilderShortcuts } from "./useBuilderShortcuts";
 import { ViewportStage } from "./viewport/ViewportStage";
 
 /**
@@ -12,6 +13,7 @@ import { ViewportStage } from "./viewport/ViewportStage";
  */
 export function BuilderWorkspace() {
   const { state } = useBuilder();
+  useBuilderShortcuts();
 
   return (
     <div className="builder-app">

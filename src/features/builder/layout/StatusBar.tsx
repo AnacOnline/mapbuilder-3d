@@ -1,10 +1,27 @@
-import { useBuilder } from "../../../state/builder";
+import { useBuilder, type BuilderTool } from "../../../state/builder";
 import { getToolById } from "../tools";
+
+function getContextHints(tool: BuilderTool): readonly string[] {
+  switch (tool) {
+    case "plane":
+    case "shape":
+      return ["Click ground: place", "Drag: orbit", "Right-drag: pan", "Scroll: zoom"];
+    case "extrude":
+      return ["Click object: select", "Extrude: Properties", "Drag: orbit"];
+    case "move":
+    case "rotate":
+    case "scale":
+      return ["Drag gizmo: transform", "Drag background: orbit", "Right-drag: pan"];
+    default:
+      return ["Click object: select", "Drag: orbit", "Right-drag: pan", "Scroll: zoom"];
+  }
+}
 
 /** Thin status strip along the bottom of the workspace. */
 export function StatusBar() {
   const { state } = useBuilder();
   const activeTool = getToolById(state.activeTool);
+  const hints = getContextHints(state.activeTool);
 
   return (
     <footer className="builder-statusbar">
@@ -16,15 +33,15 @@ export function StatusBar() {
       </div>
 
       <div className="builder-statusbar__group builder-statusbar__group--hints">
-        <span>Orbit: drag</span>
-        <span>Pan: right-drag</span>
-        <span>Zoom: scroll</span>
+        {hints.map((hint) => (
+          <span key={hint}>{hint}</span>
+        ))}
       </div>
 
       <div className="builder-statusbar__group">
-        <span>Grid: {state.viewport.showGrid ? "On" : "Off"}</span>
+        <span>Objects: {state.objects.length}</span>
         <span className="builder-statusbar__sep" aria-hidden="true" />
-        <span>Local draft</span>
+        <span>Grid: {state.viewport.showGrid ? "On" : "Off"}</span>
       </div>
     </footer>
   );

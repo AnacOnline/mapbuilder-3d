@@ -1,6 +1,7 @@
-import { ChevronLeft, Layers } from "lucide-react";
+import { ChevronLeft, Eye, EyeOff, Layers } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { useBuilder } from "../../../state/builder";
+import { OBJECT_KIND_ICONS } from "../objectCatalog";
 
 /** Left utility panel: scene outliner and project facts (Blender-style). */
 export function ScenePanel() {
@@ -25,18 +26,80 @@ export function ScenePanel() {
         <section className="panel-section" aria-labelledby="outliner-heading">
           <div className="panel-section__header">
             <span id="outliner-heading">Outliner</span>
-            <span className="panel-count">0</span>
+            <span className="panel-count">{state.objects.length}</span>
           </div>
 
-          <div className="outliner-empty">
-            <span className="outliner-empty__icon" aria-hidden="true">
-              <Layers size={18} />
-            </span>
-            <p className="outliner-empty__title">No objects yet</p>
-            <p className="outliner-empty__text">
-              Shapes and planes you add will appear here.
-            </p>
-          </div>
+          {state.objects.length === 0 ? (
+            <div className="outliner-empty">
+              <span className="outliner-empty__icon" aria-hidden="true">
+                <Layers size={18} />
+              </span>
+              <p className="outliner-empty__title">No objects yet</p>
+              <p className="outliner-empty__text">
+                Pick the plane or shape tool, then click the ground to place
+                your first piece.
+              </p>
+            </div>
+          ) : (
+            <ul className="outliner" aria-label="Scene objects">
+              {state.objects.map((object) => {
+                const isSelected = state.selectedId === object.id;
+                const KindIcon = OBJECT_KIND_ICONS[object.kind];
+                const rowClass = [
+                  "outliner-row",
+                  isSelected ? "is-selected" : null,
+                  object.visible ? null : "is-hidden",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+
+                return (
+                  <li key={object.id} className={rowClass}>
+                    <button
+                      type="button"
+                      className="outliner-row__main"
+                      aria-pressed={isSelected}
+                      title={object.name}
+                      onClick={() =>
+                        dispatch({ type: "select-object", id: object.id })
+                      }
+                    >
+                      <span className="outliner-row__icon" aria-hidden="true">
+                        <KindIcon size={14} strokeWidth={2} />
+                      </span>
+                      <span className="outliner-row__name">{object.name}</span>
+                      <span
+                        className={`color-dot color-dot--${object.color}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <IconButton
+                      label={
+                        object.visible
+                          ? `Hide ${object.name}`
+                          : `Show ${object.name}`
+                      }
+                      icon={
+                        object.visible ? (
+                          <Eye size={14} />
+                        ) : (
+                          <EyeOff size={14} />
+                        )
+                      }
+                      size="sm"
+                      className="outliner-row__eye"
+                      onClick={() =>
+                        dispatch({
+                          type: "toggle-object-visibility",
+                          id: object.id,
+                        })
+                      }
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         <section className="panel-section" aria-labelledby="project-heading">
@@ -47,6 +110,10 @@ export function ScenePanel() {
             <div className="panel-facts__row">
               <dt>Name</dt>
               <dd>{state.projectName}</dd>
+            </div>
+            <div className="panel-facts__row">
+              <dt>Objects</dt>
+              <dd>{state.objects.length}</dd>
             </div>
             <div className="panel-facts__row">
               <dt>Renderer</dt>

@@ -23,5 +23,9 @@ export function createInitialBuilderState(): BuilderState {
       showAxes: true,
       wireframe: false,
     },
+    activeShape: "box",
+    extrudeHeight: 1.5,
+    objects: [],
+    selectedId: null,
   };
 }

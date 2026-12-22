@@ -18,11 +18,13 @@ export interface BuilderToolDefinition {
   description: string;
   icon: LucideIcon;
   group: ToolGroup;
+  /** Single-key keyboard shortcut shown in tooltips and the guide. */
+  shortcut: string;
 }
 
 /**
- * Single source of truth for the tools shown in the rail and explained in the
- * Guide tab. Adding a tool starts here, then the viewport handles its id.
+ * Single source of truth for the tools shown in the rail, tool options,
+ * keyboard shortcuts and guide. Adding a tool starts here.
  */
 export const BUILDER_TOOLS: BuilderToolDefinition[] = [
   {
@@ -31,48 +33,55 @@ export const BUILDER_TOOLS: BuilderToolDefinition[] = [
     description: "Pick objects in the viewport or the scene list.",
     icon: MousePointer2,
     group: "transform",
+    shortcut: "V",
   },
   {
     id: "move",
     label: "Move",
-    description: "Drag a selection along the world axes.",
+    description: "Drag the move gizmo along world axes (0.5 unit snap).",
     icon: Move3D,
     group: "transform",
+    shortcut: "G",
   },
   {
     id: "rotate",
     label: "Rotate",
-    description: "Turn a selection around its pivot.",
+    description: "Turn the selection around its pivot in 15° steps.",
     icon: Rotate3D,
     group: "transform",
+    shortcut: "R",
   },
   {
     id: "scale",
     label: "Scale",
-    description: "Resize a selection from its center.",
+    description: "Resize the selection from its centre (0.1 snap).",
     icon: Scaling,
     group: "transform",
+    shortcut: "S",
   },
   {
     id: "plane",
     label: "Draw plane",
-    description: "Draw a flat quad on the ground to start new geometry.",
+    description: "Click the ground to place a flat 4 × 4 plane.",
     icon: SquareDashed,
     group: "create",
+    shortcut: "P",
   },
   {
     id: "shape",
     label: "Add shape",
-    description: "Place a box, cylinder, cone or sphere in the scene.",
+    description: "Click the ground to place the active primitive.",
     icon: Box,
     group: "create",
+    shortcut: "A",
   },
   {
     id: "extrude",
     label: "Extrude",
-    description: "Pull a new section up from a selected plane.",
+    description: "Stack a new extrusion on the selected object's top.",
     icon: ArrowUpFromLine,
     group: "create",
+    shortcut: "E",
   },
 ];
 

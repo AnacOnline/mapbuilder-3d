@@ -9,6 +9,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { useBuilder, type InspectorTab } from "../../../state/builder";
 import { GuideTab } from "./GuideTab";
 import { ObjectTab } from "./ObjectTab";
+import { ToolOptions } from "./ToolOptions";
 import { ViewSettingsTab } from "./ViewSettingsTab";
 
 interface InspectorTabDefinition {
@@ -29,7 +30,7 @@ function ActiveTab({ tab }: { tab: InspectorTab }) {
   return <ViewSettingsTab />;
 }
 
-/** Right utility panel: tabbed properties, mirroring the Scene panel. */
+/** Right utility panel: contextual tool options + tabbed properties. */
 export function InspectorPanel() {
   const { state, dispatch } = useBuilder();
 
@@ -44,6 +45,8 @@ export function InspectorPanel() {
           onClick={() => dispatch({ type: "toggle-panel", panel: "right" })}
         />
       </div>
+
+      <ToolOptions />
 
       <div className="panel-tabs" role="tablist" aria-label="Properties tabs">
         {INSPECTOR_TABS.map((tab) => {

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Sun, TriangleAlert } from "lucide-react";
-import { useBuilder } from "../../../state/builder";
+import { createPlacementObject, useBuilder } from "../../../state/builder";
 import {
   createViewportEngine,
+  type GroundPoint,
   type ViewportEngine,
 } from "../../../three/viewport";
 import { getToolById } from "../tools";
@@ -13,17 +14,27 @@ import { getToolById } from "../tools";
  * Responsibilities are split deliberately:
  * - React owns builder state and the HTML overlay chips.
  * - src/three/viewport owns the scene, renderer, camera and controls.
- * - The two effects below mount the engine once and forward display settings.
+ * - The effects below mount the engine once, reconcile React state onto the
+ *   scene, and forward display settings. Engine gestures come back as
+ *   callbacks that dispatch regular builder actions.
  */
 export function ViewportStage() {
-  const { state } = useBuilder();
+  const { state, dispatch } = useBuilder();
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewportEngine | null>(null);
+  // Latest state for engine callbacks, which are bound once at mount.
+  const stateRef = useRef(state);
   const [initError, setInitError] = useState<string | null>(null);
 
   const activeTool = getToolById(state.activeTool);
   const ToolIcon = activeTool.icon;
+  const isPlacing =
+    state.activeTool === "plane" || state.activeTool === "shape";
   const { showGrid, showAxes, wireframe } = state.viewport;
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   // Create the engine when the component mounts; dispose it on unmount.
   useEffect(() => {
@@ -32,7 +43,25 @@ export function ViewportStage() {
 
     let engine: ViewportEngine;
     try {
-      engine = createViewportEngine(container);
+      engine = createViewportEngine(container, {
+        onSelect: (objectId) =>
+          dispatch({ type: "select-object", id: objectId }),
+        onTransformCommit: (objectId, transform) =>
+          dispatch({
+            type: "update-object",
+            id: objectId,
+            changes: { ...transform },
+          }),
+        onPlace: (point: GroundPoint) => {
+          const current = stateRef.current;
+          const kind =
+            current.activeTool === "plane" ? "plane" : current.activeShape;
+          dispatch({
+            type: "add-object",
+            object: createPlacementObject(kind, current.objects, point),
+          });
+        },
+      });
     } catch (error) {
       container.replaceChildren();
       const message =
@@ -50,7 +79,17 @@ export function ViewportStage() {
       engineRef.current = null;
       engine.dispose();
     };
-  }, []);
+  }, [dispatch]);
+
+  // Reconcile Three.js meshes with the scene objects owned by React state.
+  useEffect(() => {
+    engineRef.current?.syncScene(state.objects, state.selectedId);
+  }, [state.objects, state.selectedId]);
+
+  // Tell the engine which tool receives canvas clicks and drives the gizmo.
+  useEffect(() => {
+    engineRef.current?.setActiveTool(state.activeTool);
+  }, [state.activeTool]);
 
   // Forward panel toggles to the engine. Runs after mount and on every change.
   useEffect(() => {
@@ -63,7 +102,10 @@ export function ViewportStage() {
   }, [showGrid, showAxes, wireframe]);
 
   return (
-    <section className="viewport-stage" aria-label="3D viewport">
+    <section
+      className={`viewport-stage${isPlacing ? " viewport-stage--placing" : ""}`}
+      aria-label="3D viewport"
+    >
       <div ref={containerRef} className="viewport-canvas-host" />
 
       {initError ? (
@@ -86,7 +128,7 @@ export function ViewportStage() {
           </div>
           <div className="viewport-stage__overlay viewport-stage__overlay--tool">
             <ToolIcon size={12} aria-hidden="true" />
-            {activeTool.label}
+            {isPlacing ? `${activeTool.label} · click ground` : activeTool.label}
           </div>
         </>
       )}

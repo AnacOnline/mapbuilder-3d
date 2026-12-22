@@ -28,6 +28,12 @@
   cursor: grabbing;
 }
 
+/* Placement tools turn the stage into a click-to-place target. */
+.viewport-stage--placing .viewport-canvas,
+.viewport-stage--placing .viewport-canvas:active {
+  cursor: crosshair;
+}
+
 /* --------------------------------------------------------------------------
    HUD chips
    -------------------------------------------------------------------------- */

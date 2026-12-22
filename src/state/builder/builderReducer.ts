@@ -33,6 +33,59 @@ export function builderReducer(
         viewport: { ...state.viewport, [action.key]: action.value },
       };
 
+    case "set-active-shape":
+      return { ...state, activeShape: action.shape };
+
+    case "set-extrude-height":
+      return {
+        ...state,
+        extrudeHeight: Math.min(12, Math.max(0.1, action.height)),
+      };
+
+    case "add-object":
+      return {
+        ...state,
+        objects: [...state.objects, action.object],
+        selectedId: action.object.id,
+        inspectorTab: "object",
+      };
+
+    case "select-object":
+      return {
+        ...state,
+        selectedId: action.id,
+        // Selecting something should surface its properties right away.
+        inspectorTab: action.id ? "object" : state.inspectorTab,
+      };
+
+    case "remove-object":
+      return {
+        ...state,
+        objects: state.objects.filter((object) => object.id !== action.id),
+        selectedId:
+          state.selectedId === action.id ? null : state.selectedId,
+      };
+
+    case "update-object":
+      return {
+        ...state,
+        objects: state.objects.map((object) =>
+          object.id === action.id
+            ? { ...object, ...action.changes }
+            : object,
+        ),
+      };
+
+    case "toggle-object-visibility":
+      return {
+        ...state,
+        objects: state.objects.map((object) =>
+          object.id === action.id
+            ? { ...object, visible: !object.visible }
+            : object,
+        ),
+      };
+
     default:
       return state;
   }

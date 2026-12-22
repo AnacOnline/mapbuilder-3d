@@ -529,3 +529,64 @@
 .toggle-switch__input:disabled {
   cursor: not-allowed;
 }
+
+.icon-btn--danger:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* --------------------------------------------------------------------------
+   Number field — compact labelled numeric input for inspector values
+   -------------------------------------------------------------------------- */
+
+.number-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.number-field__label {
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.number-field__input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.24);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.number-field__input:hover {
+  border-color: var(--color-border-strong);
+}
+
+.number-field__input:focus {
+  border-color: rgba(244, 172, 98, 0.55);
+  background: rgba(0, 0, 0, 0.34);
+  box-shadow: 0 0 0 2px rgba(244, 172, 98, 0.14);
+  outline: none;
+}
+
+.number-field__input:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

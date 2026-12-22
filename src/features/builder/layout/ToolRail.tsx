@@ -20,7 +20,7 @@ function ToolButton({ tool, active, onSelect }: ToolButtonProps) {
       className={`tool-button${active ? " is-active" : ""}`}
       aria-label={`${tool.label} — ${tool.description}`}
       aria-pressed={active}
-      data-tooltip={tool.label}
+      data-tooltip={`${tool.label} · ${tool.shortcut}`}
       onClick={onSelect}
     >
       <Icon size={18} strokeWidth={2} aria-hidden="true" />
