@@ -1,0 +1,48 @@
+/* ==========================================================================
+   Builder workspace (placeholder until the editor shell lands)
+   ========================================================================== */
+
+.builder-gate {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background:
+    radial-gradient(760px 480px at 78% 8%, rgba(244, 172, 98, 0.1), transparent 66%),
+    radial-gradient(620px 420px at 8% 96%, rgba(122, 217, 210, 0.08), transparent 62%),
+    var(--color-bg);
+}
+
+.builder-gate__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--header-height);
+  width: min(100% - (var(--container-pad) * 2), var(--container-max));
+  margin-inline: auto;
+}
+
+.builder-gate__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: min(100% - (var(--container-pad) * 2), 640px);
+  margin: 0 auto;
+  padding-bottom: var(--header-height);
+  text-align: center;
+}
+
+.builder-gate__body h1 {
+  color: var(--color-text);
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  letter-spacing: -0.035em;
+}
+
+.builder-gate__body p {
+  color: var(--color-text-muted);
+  line-height: 1.7;
+  max-width: 46ch;
+}
