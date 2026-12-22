@@ -2,9 +2,9 @@
 
 **Procedural 2D & 3D terrain maps for your games — right in the browser.**
 
-> **Starter README** — initial project brief. This document will be expanded as the project is built. The detailed specification lives in [`PLAN.md`](PLAN.md).
+> **Starter README** — initial project brief. This document will be expanded as the project is built.
 
-**Status:** Planning / pre-development · **License:** MIT · **Hosting:** GitHub Pages (static, no backend)
+**Status:** Planning / pre-development · **Hosting:** GitHub Pages (static, no backend)
 
 ---
 
@@ -169,12 +169,10 @@ mapbuilder-3d/
 │  ├─ utils/                      # urlState, color, debounce, format
 │  └─ styles/                     # tokens.css, app.css
 ├─ tests/                         # Vitest unit tests + Playwright smoke test
-├─ PLAN.md                        # full specification
 ├─ README.md                      # this document
 └─ ...
 ```
 
-The complete file-by-file tree is in [`PLAN.md`](PLAN.md#7-project-structure).
 
 ---
 
@@ -219,7 +217,7 @@ All exports are generated locally in the browser and downloaded directly. Nothin
 
 ## Hosting & deployment
 
-- **Target:** GitHub Pages at `https://<username>.github.io/mapbuilder-3d/` (placeholder until the repository is created).
+- **Target:** GitHub Pages at `https://anaconline.github.io/mapbuilder-3d/` (placeholder until the repository is created).
 - **Pipeline:** push to `main` → GitHub Actions installs dependencies → lint → typecheck → test → build → deploy `dist/`.
 - **No backend:** the site is a set of static assets; sharing uses URL hash parameters and saving uses local browser storage.
 - **One-time setup:** repository **Settings → Pages → Source: GitHub Actions**.
@@ -239,6 +237,6 @@ These are candidates for later versions.
 
 ## Contributing & development
 
-This is the initial brief; the codebase has not been scaffolded yet. Setup instructions, scripts, coding conventions and contribution guidelines will be added here once M0 lands. Until then, [`PLAN.md`](PLAN.md) is the reference for scope and design decisions.
+This is the initial brief; the codebase has not been scaffolded yet. Setup instructions, scripts, coding conventions and contribution guidelines will be added here once M0 lands.
 
 
