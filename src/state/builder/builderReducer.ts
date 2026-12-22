@@ -169,6 +169,31 @@ export function builderReducer(
       };
     }
 
+    case "load-project": {
+      const { project } = action;
+      // Replace the draft in one step. Terrain data is not stored in project
+      // files, so the worker rebuilds it from the saved settings; keeping the
+      // previous field visible avoids an empty frame while that runs.
+      return {
+        ...state,
+        projectName: project.projectName,
+        activeTool: "select",
+        inspectorTab: "view",
+        activeShape: project.activeShape,
+        extrudeHeight: project.extrudeHeight,
+        terrain: {
+          ...state.terrain,
+          enabled: project.terrain.enabled,
+          settings: project.terrain.settings,
+          status: project.terrain.enabled ? "generating" : "idle",
+          requestId: state.terrain.requestId + 1,
+          error: null,
+        },
+        objects: project.objects,
+        selectedId: null,
+      };
+    }
+
     case "add-object":
       return {
         ...state,

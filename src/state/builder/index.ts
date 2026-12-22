@@ -20,6 +20,7 @@ export type {
   ObjectColor,
   PanelVisibility,
   PrimitiveShape,
+  ProjectData,
   SceneObject,
   SceneObjectKind,
   SceneObjectPatch,

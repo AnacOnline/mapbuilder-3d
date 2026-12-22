@@ -91,6 +91,19 @@ export type SceneObjectPatch = Partial<
   Pick<SceneObject, "position" | "rotation" | "scale" | "size" | "color" | "visible">
 >;
 
+/** Saved project contents applied when opening a `.mapbuilder.json` file. */
+export interface ProjectData {
+  projectName: string;
+  activeShape: PrimitiveShape;
+  extrudeHeight: number;
+  /** Terrain settings only; the heightfield is regenerated after loading. */
+  terrain: {
+    enabled: boolean;
+    settings: TerrainSettings;
+  };
+  objects: SceneObject[];
+}
+
 export interface BuilderState {
   projectName: string;
   activeTool: BuilderTool;
@@ -128,6 +141,7 @@ export type BuilderAction =
   | { type: "terrain-ready"; requestId: number; data: TerrainData }
   | { type: "terrain-error"; requestId: number; message: string }
   | { type: "terrain-retry" }
+  | { type: "load-project"; project: ProjectData }
   | { type: "add-object"; object: SceneObject }
   | { type: "select-object"; id: string | null }
   | { type: "remove-object"; id: string }
