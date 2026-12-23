@@ -293,8 +293,6 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
           ? "Export GLB"
           : "Export OBJ archive";
 
-  const iconSpinning = busy !== null;
-
   return (
     <Dialog
       open
@@ -347,10 +345,11 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
             variant="primary"
             size="sm"
             iconLeft={
-              <LoaderCircle
-                size={15}
-                className={iconSpinning ? "export-spin" : undefined}
-              />
+              busy !== null ? (
+                <LoaderCircle size={15} className="export-spin" />
+              ) : (
+                <Download size={15} />
+              )
             }
             disabled={!canExport}
             onClick={() => {
