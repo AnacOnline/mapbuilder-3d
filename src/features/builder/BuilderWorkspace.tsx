@@ -24,6 +24,7 @@ export function BuilderWorkspace() {
   const viewportMemoryRef = useRef<ViewportMemory>({
     pose: null,
     seenFocusToken: state.world.focusToken,
+    explorePose: null,
   });
 
   return (

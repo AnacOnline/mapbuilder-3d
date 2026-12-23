@@ -1,6 +1,22 @@
 import { useEffect } from "react";
-import { createDuplicateObject, useBuilder } from "../../state/builder";
+import {
+  createDuplicateObject,
+  useBuilder,
+  type WorldFacing,
+} from "../../state/builder";
 import { BUILDER_TOOLS } from "./tools";
+
+/** WASD and the arrow keys map onto the four grid directions. */
+const EXPLORE_MOVE_KEYS: Record<string, WorldFacing> = {
+  w: "n",
+  arrowup: "n",
+  d: "e",
+  arrowright: "e",
+  s: "s",
+  arrowdown: "s",
+  a: "w",
+  arrowleft: "w",
+};
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -13,15 +29,59 @@ function isTypingTarget(target: EventTarget | null): boolean {
 /**
  * Global editor shortcuts. Mounted once by the workspace so every panel shares
  * the same bindings; inputs keep their native typing and arrow-key behaviour.
+ * While an Explore run is active the keyboard belongs to the explorer instead
+ * of the editing tools.
  */
 export function useBuilderShortcuts(): void {
   const { state, dispatch } = useBuilder();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat || isTypingTarget(event.target)) return;
+      if (isTypingTarget(event.target)) return;
 
       const key = event.key.toLowerCase();
+
+      // Explore mode: steer the active explorer and keep tool shortcuts out.
+      if (state.world.explore) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+        const direction = EXPLORE_MOVE_KEYS[key];
+        if (direction) {
+          event.preventDefault();
+          dispatch({ type: "explore-move", direction });
+          return;
+        }
+
+        if (event.repeat) return;
+
+        if (key === "tab") {
+          event.preventDefault();
+          dispatch({
+            type: "explore-switch",
+            direction: event.shiftKey ? -1 : 1,
+          });
+          return;
+        }
+
+        if (key === "r") {
+          event.preventDefault();
+          dispatch({ type: "explore-reset" });
+          return;
+        }
+
+        if (key === "escape") {
+          event.preventDefault();
+          dispatch({ type: "set-exploring", enabled: false });
+          return;
+        }
+
+        // Swallow remaining printable keys (tool letters, space…) so nothing
+        // switches tools or scrolls the page mid-run.
+        if (key.length === 1) event.preventDefault();
+        return;
+      }
+
+      if (event.repeat) return;
 
       if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "d") {
         const selected = state.objects.find(

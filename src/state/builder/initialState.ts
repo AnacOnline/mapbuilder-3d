@@ -16,7 +16,7 @@ export function createEmptyWorldState(): WorldState {
     brush: "floor",
     characters: [],
     activeCharacterId: null,
-    exploring: false,
+    explore: null,
     focusToken: 0,
   };
 }

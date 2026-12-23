@@ -13,6 +13,13 @@ const GIZMO_HINTS = [
   { action: "Scale snap", input: "0.1" },
 ] as const;
 
+const EXPLORE_HINTS = [
+  { action: "Move explorer", input: "WASD / Arrows" },
+  { action: "Reset to entry", input: "R" },
+  { action: "Switch explorer", input: "Tab" },
+  { action: "Stop exploring", input: "Esc" },
+] as const;
+
 /** Built-in quick reference so the workspace explains itself. */
 export function GuideTab() {
   return (
@@ -47,6 +54,22 @@ export function GuideTab() {
         </div>
         <dl className="guide-rows">
           {NAVIGATION_HINTS.map((hint) => (
+            <div key={hint.action} className="guide-rows__row">
+              <dt>{hint.action}</dt>
+              <dd>
+                <kbd className="kbd">{hint.input}</kbd>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="panel-section" aria-labelledby="explore-heading">
+        <div className="panel-section__header">
+          <span id="explore-heading">Explore mode</span>
+        </div>
+        <dl className="guide-rows">
+          {EXPLORE_HINTS.map((hint) => (
             <div key={hint.action} className="guide-rows__row">
               <dt>{hint.action}</dt>
               <dd>

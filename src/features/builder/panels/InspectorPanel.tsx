@@ -5,10 +5,12 @@ import {
   LayoutGrid,
   Mountain,
   SlidersHorizontal,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { useBuilder, type InspectorTab } from "../../../state/builder";
+import { CastTab } from "./CastTab";
 import { GuideTab } from "./GuideTab";
 import { ObjectTab } from "./ObjectTab";
 import { TerrainTab } from "./TerrainTab";
@@ -26,6 +28,7 @@ const INSPECTOR_TABS: InspectorTabDefinition[] = [
   { id: "view", label: "View", icon: SlidersHorizontal },
   { id: "terrain", label: "Terrain", icon: Mountain },
   { id: "world", label: "World", icon: LayoutGrid },
+  { id: "cast", label: "Cast", icon: Users },
   { id: "object", label: "Object", icon: Box },
   { id: "guide", label: "Guide", icon: Keyboard },
 ];
@@ -33,6 +36,7 @@ const INSPECTOR_TABS: InspectorTabDefinition[] = [
 function ActiveTab({ tab }: { tab: InspectorTab }) {
   if (tab === "terrain") return <TerrainTab />;
   if (tab === "world") return <WorldTab />;
+  if (tab === "cast") return <CastTab />;
   if (tab === "object") return <ObjectTab />;
   if (tab === "guide") return <GuideTab />;
   return <ViewSettingsTab />;

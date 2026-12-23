@@ -9,7 +9,17 @@ import { getToolById } from "../tools";
 function getContextHints(
   tool: BuilderTool,
   viewMode: BuilderViewMode,
+  exploring: boolean,
 ): readonly string[] {
+  if (exploring) {
+    return [
+      "WASD / Arrows: move",
+      "R: reset to entry",
+      "Tab: switch explorer",
+      "Esc: stop exploring",
+    ];
+  }
+
   if (viewMode === "2d") {
     return ["Drag on map: paint", "Right-drag: erase", "3D / 2D: switch view"];
   }
@@ -35,16 +45,17 @@ function getContextHints(
 export function StatusBar() {
   const { state } = useBuilder();
   const activeTool = getToolById(state.activeTool);
-  const hints = getContextHints(state.activeTool, state.viewMode);
+  const exploring = state.world.explore !== null;
+  const hints = getContextHints(state.activeTool, state.viewMode, exploring);
   const tileCount = summarizeWorld(state.world.cells).tiles;
 
   return (
     <footer className="builder-statusbar">
       <div className="builder-statusbar__group">
         <span className="builder-statusbar__dot" aria-hidden="true" />
-        <span>Ready</span>
+        <span>{exploring ? "Exploring" : "Ready"}</span>
         <span className="builder-statusbar__sep" aria-hidden="true" />
-        <span>Tool: {activeTool.label}</span>
+        <span>Tool: {exploring ? "Explore" : activeTool.label}</span>
       </div>
 
       <div className="builder-statusbar__group builder-statusbar__group--hints">
@@ -57,6 +68,8 @@ export function StatusBar() {
         <span>Objects: {state.objects.length}</span>
         <span className="builder-statusbar__sep" aria-hidden="true" />
         <span>Tiles: {tileCount}</span>
+        <span className="builder-statusbar__sep" aria-hidden="true" />
+        <span>Cast: {state.world.characters.length}</span>
         <span className="builder-statusbar__sep" aria-hidden="true" />
         <span>Grid: {state.viewport.showGrid ? "On" : "Off"}</span>
       </div>

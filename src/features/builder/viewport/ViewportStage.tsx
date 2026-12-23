@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -14,8 +15,10 @@ import {
   type ViewportCameraPose,
   type ViewportEngine,
 } from "../../../three/viewport";
-import { getWorldBrushOption } from "../../../world";
+import { getExploreCharacters, getWorldBrushOption } from "../../../world";
 import { getToolById } from "../tools";
+import { ExploreHud } from "./ExploreHud";
+import { ExploreLaunch } from "./ExploreLaunch";
 import { ViewModeSwitch } from "./ViewModeSwitch";
 
 type BrushChipStyle = CSSProperties & {
@@ -26,10 +29,13 @@ type BrushChipStyle = CSSProperties & {
 /**
  * Camera pose and last framed world token kept by the workspace while the 3D
  * stage is unmounted in 2D view, so switching back restores the exact camera.
+ * `explorePose` holds the editing pose saved when an Explore run began, so
+ * leaving Explore still returns to the view the user had before playing.
  */
 export interface ViewportMemory {
   pose: ViewportCameraPose | null;
   seenFocusToken: number;
+  explorePose: ViewportCameraPose | null;
 }
 
 interface ViewportStageProps {
@@ -62,9 +68,17 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
 
   const activeTool = getToolById(state.activeTool);
   const ToolIcon = activeTool.icon;
+  const explorerId = state.world.explore?.characterId ?? null;
+  const isExploring = explorerId !== null;
   const isPlacing =
-    state.activeTool === "plane" || state.activeTool === "shape";
-  const isPainting = state.activeTool === "paint";
+    !isExploring &&
+    (state.activeTool === "plane" || state.activeTool === "shape");
+  const isPainting = !isExploring && state.activeTool === "paint";
+  // While exploring, the active explorer is drawn at the live Explore cell.
+  const displayCharacters = useMemo(
+    () => getExploreCharacters(state.world.characters, state.world.explore),
+    [state.world.characters, state.world.explore],
+  );
   const brush = getWorldBrushOption(state.world.brush);
   const brushChipStyle: BrushChipStyle = {
     "--brush-color": brush.color,
@@ -160,6 +174,40 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
     });
   }, [state.world.gridSize, state.world.cells]);
 
+  // Reconcile the cast: figures are rebuilt on style/colour changes and eased
+  // between cells as the explorer moves.
+  useEffect(() => {
+    engineRef.current?.syncCharacters({
+      gridSize: state.world.gridSize,
+      characters: displayCharacters,
+      activeCharacterId: state.world.activeCharacterId,
+    });
+  }, [
+    state.world.gridSize,
+    displayCharacters,
+    state.world.activeCharacterId,
+  ]);
+
+  // Follow the explorer in Explore mode and restore the editing camera on
+  // exit. The pre-explore pose lives in the workspace memory so a 2D detour
+  // during a run still returns to the original editing view.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const memory = memoryRef.current;
+
+    if (!explorerId) {
+      memory.explorePose = null;
+      engine.setExploreCharacter(null);
+      return;
+    }
+
+    if (!memory.explorePose) {
+      memory.explorePose = engine.getCameraPose();
+    }
+    engine.setExploreCharacter(explorerId, memory.explorePose);
+  }, [explorerId, memoryRef]);
+
   // Reframe after a starter layout, grid resize or project load bumped the
   // focus token. Token 0 is a fresh workspace and keeps the default camera.
   useEffect(() => {
@@ -195,7 +243,7 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
     <section
       className={`viewport-stage${
         isPlacing || isPainting ? " viewport-stage--placing" : ""
-      }`}
+      }${isExploring ? " viewport-stage--exploring" : ""}`}
       aria-label="3D viewport"
     >
       <div ref={containerRef} className="viewport-canvas-host" />
@@ -220,25 +268,32 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
             <Sun size={12} aria-hidden="true" />
             Studio light
           </div>
-          <div className="viewport-stage__overlay viewport-stage__overlay--tool">
-            <ToolIcon size={12} aria-hidden="true" />
-            {isPlacing
-              ? `${activeTool.label} · click ground`
-              : isPainting
-                ? `${activeTool.label} · ${brush.label}`
-                : activeTool.label}
-          </div>
-          {isPainting ? (
-            <div className="viewport-stage__brush" aria-hidden="true">
-              <span
-                className="viewport-stage__brush-chip"
-                style={brushChipStyle}
-              />
-              Painting {brush.label} · drag on the grid
-            </div>
-          ) : null}
+          {isExploring ? null : (
+            <>
+              <div className="viewport-stage__overlay viewport-stage__overlay--tool">
+                <ToolIcon size={12} aria-hidden="true" />
+                {isPlacing
+                  ? `${activeTool.label} · click ground`
+                  : isPainting
+                    ? `${activeTool.label} · ${brush.label}`
+                    : activeTool.label}
+              </div>
+              {isPainting ? (
+                <div className="viewport-stage__brush" aria-hidden="true">
+                  <span
+                    className="viewport-stage__brush-chip"
+                    style={brushChipStyle}
+                  />
+                  Painting {brush.label} · drag on the grid
+                </div>
+              ) : null}
+            </>
+          )}
         </>
       )}
+
+      <ExploreHud />
+      <ExploreLaunch />
     </section>
   );
 }

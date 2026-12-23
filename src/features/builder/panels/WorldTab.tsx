@@ -192,7 +192,8 @@ export function WorldTab() {
         Tiles are stored as a compact grid in the project file and rendered by
         both the 3D viewport and the 2D map. Use the 3D / 2D toggle at the top
         of the view to paint from above; grid sizes are{" "}
-        {WORLD_GRID_SIZES.join(", ")} cells per side.
+        {WORLD_GRID_SIZES.join(", ")} cells per side. Characters and Explore
+        mode live in the Cast tab.
       </p>
 
       <ConfirmDialog

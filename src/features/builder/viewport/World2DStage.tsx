@@ -14,6 +14,7 @@ import {
 } from "../../../canvas/world";
 import { useBuilder } from "../../../state/builder";
 import {
+  getExploreCharacters,
   getWorldBrushOption,
   getWorldCell,
   getWorldTileDefinition,
@@ -22,6 +23,8 @@ import {
   type WorldCell,
 } from "../../../world";
 import { WorldBrushPalette } from "../world/WorldBrushPalette";
+import { ExploreHud } from "./ExploreHud";
+import { ExploreLaunch } from "./ExploreLaunch";
 import { ViewModeSwitch } from "./ViewModeSwitch";
 
 interface StageSize {
@@ -58,6 +61,12 @@ export function World2DStage() {
   const layout = useMemo(
     () => computeWorldMapLayout(size.width, size.height, world.gridSize),
     [size.width, size.height, world.gridSize],
+  );
+  const isExploring = world.explore !== null;
+  // While exploring, the active explorer is drawn at the live Explore cell.
+  const displayCharacters = useMemo(
+    () => getExploreCharacters(world.characters, world.explore),
+    [world.characters, world.explore],
   );
 
   // Track the stage box; ResizeObserver reacts to panels, window and zoom.
@@ -103,25 +112,30 @@ export function World2DStage() {
       {
         gridSize: world.gridSize,
         cells: world.cells,
-        characters: world.characters,
+        characters: displayCharacters,
         activeCharacterId: world.activeCharacterId,
       },
-      { hover, brush: world.brush, erasing: hoverErasing },
+      {
+        hover: isExploring ? null : hover,
+        brush: world.brush,
+        erasing: isExploring ? false : hoverErasing,
+      },
     );
   }, [
     size,
     layout,
     world.gridSize,
     world.cells,
-    world.characters,
+    displayCharacters,
     world.activeCharacterId,
     world.brush,
+    isExploring,
     hover,
     hoverErasing,
   ]);
 
   const hoverCell =
-    hover && isInsideWorld(world.gridSize, hover.col, hover.row)
+    !isExploring && hover && isInsideWorld(world.gridSize, hover.col, hover.row)
       ? hover
       : null;
   const hoverKind = hoverCell
@@ -161,6 +175,8 @@ export function World2DStage() {
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    // Explore mode makes the map read-only: tiles cannot change underfoot.
+    if (isExploring) return;
     const erase = event.button === 2;
     if (event.button !== 0 && !erase) return;
 
@@ -180,6 +196,7 @@ export function World2DStage() {
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (isExploring) return;
     const cell = cellAt(event);
     const stroke = strokeRef.current;
     const erasing = stroke ? stroke.erase : (event.buttons & 2) === 2;
@@ -221,8 +238,9 @@ export function World2DStage() {
     event.preventDefault();
   };
 
-  const hoverText =
-    hoverCell && hoverKind
+  const hoverText = isExploring
+    ? `Exploring · ${world.gridSize} × ${world.gridSize}`
+    : hoverCell && hoverKind
       ? `Col ${hoverCell.col + 1} · Row ${hoverCell.row + 1} · ${
           hoverKind === "void"
             ? "Empty"
@@ -232,15 +250,23 @@ export function World2DStage() {
 
   return (
     <section
-      className="viewport-stage world2d-stage"
+      className={`viewport-stage world2d-stage${
+        isExploring ? " viewport-stage--exploring" : ""
+      }`}
       aria-label="2D tile map editor"
     >
       <div ref={hostRef} className="world2d-host">
         <canvas
           ref={canvasRef}
-          className={`world2d-canvas${hoverCell ? " is-over" : ""}`}
+          className={`world2d-canvas${hoverCell ? " is-over" : ""}${
+            isExploring ? " is-exploring" : ""
+          }`}
           role="img"
-          aria-label={`Top-down tile map, ${world.gridSize} by ${world.gridSize} cells. Drag to paint, right-drag to erase.`}
+          aria-label={
+            isExploring
+              ? `Top-down tile map, ${world.gridSize} by ${world.gridSize} cells. Exploring: move the active explorer with WASD or the arrow keys.`
+              : `Top-down tile map, ${world.gridSize} by ${world.gridSize} cells. Drag to paint, right-drag to erase.`
+          }
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -261,23 +287,28 @@ export function World2DStage() {
 
       <ViewModeSwitch />
 
-      <div className="world2d-palette">
-        <div className="world2d-palette__head">
-          <span className="world2d-palette__title">
-            Brush · <strong>{brush.label}</strong>
-          </span>
-          <span className="world2d-palette__hint">
-            Drag: paint · Right-drag: erase
-          </span>
+      {isExploring ? null : (
+        <div className="world2d-palette">
+          <div className="world2d-palette__head">
+            <span className="world2d-palette__title">
+              Brush · <strong>{brush.label}</strong>
+            </span>
+            <span className="world2d-palette__hint">
+              Drag: paint · Right-drag: erase
+            </span>
+          </div>
+          <WorldBrushPalette
+            brush={world.brush}
+            onSelect={(next: WorldBrush) =>
+              dispatch({ type: "set-world-brush", brush: next })
+            }
+            compact
+          />
         </div>
-        <WorldBrushPalette
-          brush={world.brush}
-          onSelect={(next: WorldBrush) =>
-            dispatch({ type: "set-world-brush", brush: next })
-          }
-          compact
-        />
-      </div>
+      )}
+
+      <ExploreHud />
+      <ExploreLaunch />
     </section>
   );
 }

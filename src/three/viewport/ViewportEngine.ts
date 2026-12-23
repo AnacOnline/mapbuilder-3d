@@ -6,6 +6,7 @@ import {
   MathUtils,
   Mesh,
   Scene,
+  Vector3,
   type Object3D,
   type PerspectiveCamera,
 } from "three";
@@ -34,7 +35,13 @@ import {
   createTerrainSurface,
   type TerrainSurface,
 } from "../terrain/createTerrainSurface";
-import { createWorldSurface, type WorldSurface } from "../world";
+import {
+  createWorldCharacters,
+  createWorldSurface,
+  type WorldCharactersData,
+  type WorldCharactersSurface,
+  type WorldSurface,
+} from "../world";
 import { createViewportCamera } from "./createCamera";
 import { createViewportControls } from "./createControls";
 import { createViewportLighting, type ViewportLighting } from "./createLighting";
@@ -76,6 +83,11 @@ const GIZMO_MODES: Partial<Record<BuilderTool, TransformControlsMode>> = {
 
 const CLICK_TOLERANCE_PX = 5;
 const MIN_SCALE = 0.05;
+/** Height above the ground the follow camera aims at while exploring. */
+const EXPLORE_TARGET_Y = 0.35;
+/** Closest / farthest distance the camera eases to when Explore starts. */
+const EXPLORE_MIN_DISTANCE = 6;
+const EXPLORE_MAX_DISTANCE = 9.5;
 
 function round(value: number, decimals = 3): number {
   const factor = 10 ** decimals;
@@ -108,9 +120,19 @@ export class ViewportEngine {
   private terrain: TerrainSurface | null = null;
   private worldSurface: WorldSurface | null = null;
   private worldGridSize: number | null = null;
+  private characters: WorldCharactersSurface | null = null;
   /** Pointer currently painting tiles, or null when not in a paint stroke. */
   private paintPointerId: number | null = null;
   private lastPaintedCell: WorldCell | null = null;
+
+  /** Character followed by the Explore camera, or null while editing. */
+  private exploreCharacterId: string | null = null;
+  /** Camera pose saved when Explore began and restored when it ends. */
+  private exploreRestorePose: ViewportCameraPose | null = null;
+  /** Offset from the follow target to the camera while easing in. */
+  private readonly exploreOffset = new Vector3();
+  private exploreZooming = false;
+  private lastFrameTime: number | null = null;
 
   private activeTool: BuilderTool = "select";
   private selectedId: string | null = null;
@@ -252,6 +274,79 @@ export class ViewportEngine {
     this.worldSurface.update(data);
   }
 
+  /**
+   * Mirror the cast onto the scene. The characters surface reconciles one
+   * figure per character and eases them between tile cells each frame.
+   */
+  syncCharacters(data: WorldCharactersData): void {
+    if (!this.characters) {
+      this.characters = createWorldCharacters();
+      this.scene.add(this.characters.root);
+    }
+    this.characters.sync(data);
+  }
+
+  /**
+   * Start or stop following an explorer with the camera.
+   *
+   * Entering Explore saves the current orbit pose (or reuses `restorePose`,
+   * which lets the host keep the pose across a 2D round-trip) and eases the
+   * camera down toward the character. While exploring, left-drag still orbits
+   * and the wheel still zooms, but panning and editing gestures are disabled
+   * so the camera stays glued to the explorer. Leaving restores the saved pose.
+   */
+  setExploreCharacter(
+    characterId: string | null,
+    restorePose?: ViewportCameraPose | null,
+  ): void {
+    if (characterId === this.exploreCharacterId) return;
+
+    if (characterId === null) {
+      this.exploreCharacterId = null;
+      this.exploreZooming = false;
+      this.controls.enablePan = true;
+      this.controls.enableRotate = this.activeTool !== "paint";
+      if (this.exploreRestorePose) {
+        this.setCameraPose(this.exploreRestorePose);
+        this.exploreRestorePose = null;
+      }
+      this.updateTransformControls();
+      return;
+    }
+
+    const entering = this.exploreCharacterId === null;
+    this.exploreCharacterId = characterId;
+    if (entering) {
+      this.exploreRestorePose = restorePose ?? this.getCameraPose();
+    }
+
+    this.controls.enableRotate = true;
+    this.controls.enablePan = false;
+    this.endPaintStroke();
+    this.worldSurface?.setHover(null);
+    this.updateTransformControls();
+
+    if (!entering) return;
+
+    // Fly in along the current viewing direction, but never further out than
+    // a comfortable third-person distance.
+    const live = this.characters?.getPosition(characterId);
+    const focus = live
+      ? new Vector3(live.x, EXPLORE_TARGET_Y, live.z)
+      : this.controls.target.clone();
+    const offset = this.camera.position.clone().sub(focus);
+    if (offset.lengthSq() < 1e-6) offset.set(0.49, 0.55, 0.7);
+    offset.setLength(
+      MathUtils.clamp(
+        offset.length(),
+        EXPLORE_MIN_DISTANCE,
+        EXPLORE_MAX_DISTANCE,
+      ),
+    );
+    this.exploreOffset.copy(offset);
+    this.exploreZooming = true;
+  }
+
   /** Pull the camera back along a diagonal so the entire tile grid fits. */
   frameWorld(gridSize: number): void {
     const distance = gridSize * 1.72;
@@ -288,7 +383,9 @@ export class ViewportEngine {
 
     // The Tiles tool takes over left-drag for painting; orbit stays on the
     // other tools and right-drag pan + wheel zoom keep working everywhere.
-    this.controls.enableRotate = tool !== "paint";
+    // Explore keeps orbit available so the camera can swing around the hero.
+    this.controls.enableRotate =
+      this.exploreCharacterId !== null || tool !== "paint";
 
     if (tool !== "paint") {
       this.endPaintStroke();
@@ -342,6 +439,7 @@ export class ViewportEngine {
     this.disposeSelectionBox();
     this.disposeTerrain();
     this.disposeWorld();
+    this.disposeCharacters();
     this.worldGridSize = null;
     this.endPaintStroke();
 
@@ -380,6 +478,12 @@ export class ViewportEngine {
   private readonly handlePointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
 
+    // Explore mode owns the keyboard; a press on the canvas only orbits.
+    if (this.exploreCharacterId !== null) {
+      this.pointerDown = null;
+      return;
+    }
+
     // Tiles tool: a press starts a paint stroke; dragging across new cells
     // keeps painting in handlePointerMove. Orbit rotation is disabled while
     // this tool is active, so the left button belongs to painting.
@@ -411,6 +515,7 @@ export class ViewportEngine {
   };
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.exploreCharacterId !== null) return;
     if (this.activeTool !== "paint") return;
 
     const cell = this.pickWorldTileCell(event);
@@ -477,7 +582,7 @@ export class ViewportEngine {
   private handleCanvasClick(event: PointerEvent): void {
     const canvas = this.renderer.domElement;
 
-    if (this.activeTool === "paint") return;
+    if (this.exploreCharacterId !== null || this.activeTool === "paint") return;
 
     if (this.activeTool === "plane" || this.activeTool === "shape") {
       const terrainMesh = this.terrain?.root.visible ? this.terrain.mesh : null;
@@ -540,7 +645,10 @@ export class ViewportEngine {
     const mesh = this.selectedId
       ? this.objectMeshes.get(this.selectedId)
       : undefined;
-    const target = mode && mesh && mesh.visible ? mesh : null;
+    const target =
+      this.exploreCharacterId === null && mode && mesh && mesh.visible
+        ? mesh
+        : null;
 
     if (!mode || !target) {
       if (this.transformControls.object) {
@@ -601,11 +709,74 @@ export class ViewportEngine {
     this.worldSurface = null;
   }
 
+  private disposeCharacters(): void {
+    if (!this.characters) return;
+
+    this.scene.remove(this.characters.root);
+    this.characters.dispose();
+    this.characters = null;
+  }
+
+  /**
+   * Ease the orbit target toward the followed explorer. While the camera is
+   * still flying in from the editor view it also eases to the follow offset;
+   * afterwards the camera is translated by the same delta as the target so
+   * any orbit or zoom the player applied stays intact.
+   */
+  private updateExploreCamera(deltaSeconds: number): void {
+    const characterId = this.exploreCharacterId;
+    if (!characterId || !this.characters) return;
+
+    const live = this.characters.getPosition(characterId);
+    if (!live) return;
+
+    const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
+    const ease = 1 - Math.exp(-9 * dt);
+    const target = this.controls.target;
+    const previousX = target.x;
+    const previousY = target.y;
+    const previousZ = target.z;
+
+    target.x += (live.x - target.x) * ease;
+    target.y += (EXPLORE_TARGET_Y - target.y) * ease;
+    target.z += (live.z - target.z) * ease;
+
+    if (this.exploreZooming) {
+      const camera = this.camera.position;
+      const desiredX = target.x + this.exploreOffset.x;
+      const desiredY = target.y + this.exploreOffset.y;
+      const desiredZ = target.z + this.exploreOffset.z;
+      camera.x += (desiredX - camera.x) * ease;
+      camera.y += (desiredY - camera.y) * ease;
+      camera.z += (desiredZ - camera.z) * ease;
+      const remaining = Math.hypot(
+        desiredX - camera.x,
+        desiredY - camera.y,
+        desiredZ - camera.z,
+      );
+      if (remaining < 0.05) this.exploreZooming = false;
+    } else {
+      this.camera.position.x += target.x - previousX;
+      this.camera.position.y += target.y - previousY;
+      this.camera.position.z += target.z - previousZ;
+    }
+  }
+
   /* ------------------------------------------------------------------------
      Frame loop and sizing
      ------------------------------------------------------------------------ */
 
   private renderFrame(): void {
+    const now = performance.now();
+    const delta =
+      this.lastFrameTime === null ? 0 : (now - this.lastFrameTime) / 1000;
+    this.lastFrameTime = now;
+
+    // Ease figures first so the follow camera tracks their live positions.
+    this.characters?.update(delta, this.camera);
+    if (this.exploreCharacterId !== null) {
+      this.updateExploreCamera(delta);
+    }
     // Damping needs controls.update() on every frame.
     this.controls.update();
     // Keep the selection outline glued to the mesh during gizmo drags.

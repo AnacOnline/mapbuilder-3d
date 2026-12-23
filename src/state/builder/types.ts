@@ -1,6 +1,7 @@
 import type { TerrainData, TerrainSettings } from "../../terrain/types";
 import type {
   CharacterStyle,
+  ExploreState,
   WorldBrush,
   WorldCell,
   WorldCharacter,
@@ -17,6 +18,7 @@ import type {
 
 export type {
   CharacterStyle,
+  ExploreState,
   ObjectColor,
   PrimitiveShape,
   SceneObjectKind,
@@ -41,7 +43,13 @@ export type BuilderTool =
   | "paint";
 
 /** Tabs shown in the right-hand Properties panel. */
-export type InspectorTab = "view" | "terrain" | "world" | "object" | "guide";
+export type InspectorTab =
+  | "view"
+  | "terrain"
+  | "world"
+  | "cast"
+  | "object"
+  | "guide";
 
 /** Editor presentation for the tile world: 3D viewport or top-down 2D map. */
 export type BuilderViewMode = "3d" | "2d";
@@ -94,11 +102,16 @@ export interface WorldState {
   brush: WorldBrush;
   characters: WorldCharacter[];
   activeCharacterId: string | null;
-  /** Runtime Explore mode flag; never written to project files. */
-  exploring: boolean;
+  /** Live Explore-mode run; null while editing. Never written to project files. */
+  explore: ExploreState | null;
   /** Bumped when the camera should reframe the tile grid; never persisted. */
   focusToken: number;
 }
+
+/** Editable character fields; positions are clamped to the grid by the reducer. */
+export type CharacterPatch = Partial<
+  Pick<WorldCharacter, "name" | "style" | "color" | "col" | "row" | "facing">
+>;
 
 /** Encoded tile world as stored in `.mapbuilder.json`. */
 export interface ProjectWorldData {
@@ -214,6 +227,14 @@ export type BuilderAction =
       /** Optional explicit tile; defaults to the active brush's tile. */
       kind?: WorldTileKind;
     }
+  | { type: "add-character" }
+  | { type: "select-character"; id: string }
+  | { type: "update-character"; id: string; changes: CharacterPatch }
+  | { type: "remove-character"; id: string }
+  | { type: "set-exploring"; enabled: boolean }
+  | { type: "explore-move"; direction: WorldFacing }
+  | { type: "explore-reset" }
+  | { type: "explore-switch"; direction: 1 | -1 }
   | { type: "load-project"; project: ProjectData }
   | { type: "add-object"; object: SceneObject }
   | { type: "select-object"; id: string | null }

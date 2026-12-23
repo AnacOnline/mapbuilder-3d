@@ -3,14 +3,19 @@ import {
   normalizeTerrainSettings,
 } from "../../terrain/settings";
 import {
+  MAX_CHARACTER_NAME_LENGTH,
   WORLD_GRID_SIZES,
   createEmptyWorldCells,
+  createExploreState,
+  createWorldCharacter,
   getBrushTileKind,
+  getNextCharacter,
   getWorldPrototype,
   isInsideWorld,
   parseWorldRows,
   resizeWorldCells,
   setWorldCell,
+  stepExplore,
 } from "../../world";
 import {
   DEFAULT_EXTRUDE_HEIGHT,
@@ -18,7 +23,12 @@ import {
   MAX_PROJECT_NAME_LENGTH,
   createEmptyWorldState,
 } from "./initialState";
-import type { BuilderAction, BuilderState, WorldState } from "./types";
+import type {
+  BuilderAction,
+  BuilderState,
+  WorldCharacter,
+  WorldState,
+} from "./types";
 
 /** Clamp characters after the grid changed and keep the active id valid. */
 function settleWorld(
@@ -41,9 +51,14 @@ function settleWorld(
     brush,
     characters: inside,
     activeCharacterId,
-    exploring: false,
+    explore: null,
     focusToken: world.focusToken ?? 0,
   };
+}
+
+/** Stop an Explore run, keeping the rest of the world slice untouched. */
+function stopExploring(world: WorldState): WorldState {
+  return world.explore ? { ...world, explore: null } : world;
 }
 
 /** Pure reducer — every workspace change goes through one of these actions. */
@@ -52,14 +67,24 @@ export function builderReducer(
   action: BuilderAction,
 ): BuilderState {
   switch (action.type) {
-    case "set-tool":
-      // In the 2D map, every tool except Tiles belongs to the 3D viewport, so
+    case "set-tool": {
+      // Choosing a tool means "back to editing": it always ends Explore mode.
+      // In the 2D map every tool except Tiles belongs to the 3D viewport, so
       // picking one jumps back to 3D with that tool ready.
+      const world = stopExploring(state.world);
       if (state.viewMode === "2d" && action.tool !== "paint") {
-        return { ...state, viewMode: "3d", activeTool: action.tool };
+        return {
+          ...state,
+          world,
+          viewMode: "3d",
+          activeTool: action.tool,
+        };
       }
-      if (state.activeTool === action.tool) return state;
-      return { ...state, activeTool: action.tool };
+      if (state.activeTool === action.tool) {
+        return world === state.world ? state : { ...state, world };
+      }
+      return { ...state, world, activeTool: action.tool };
+    }
 
     case "set-view-mode":
       if (state.viewMode === action.mode) return state;
@@ -238,7 +263,7 @@ export function builderReducer(
               ...character,
             })),
             activeCharacterId: prototype.activeCharacterId,
-            exploring: false,
+            explore: null,
             focusToken: state.world.focusToken + 1,
           },
           state.world.brush,
@@ -254,7 +279,7 @@ export function builderReducer(
           cells: createEmptyWorldCells(state.world.gridSize),
           characters: [],
           activeCharacterId: null,
-          exploring: false,
+          explore: null,
         },
       };
 
@@ -275,7 +300,7 @@ export function builderReducer(
             cells: resizeWorldCells(world.cells, world.gridSize, action.gridSize),
             characters: world.characters,
             activeCharacterId: world.activeCharacterId,
-            exploring: false,
+            explore: null,
             focusToken: world.focusToken + 1,
           },
           world.brush,
@@ -291,6 +316,8 @@ export function builderReducer(
 
     case "paint-world-cell": {
       const { world } = state;
+      // Explore mode is read-only: the map cannot change under the explorer.
+      if (world.explore) return state;
       const kind = action.kind ?? getBrushTileKind(world.brush);
       const cells = setWorldCell(
         world.cells,
@@ -302,6 +329,200 @@ export function builderReducer(
       if (cells === world.cells) return state;
 
       return { ...state, world: { ...world, cells } };
+    }
+
+    case "add-character": {
+      const { world } = state;
+      const character = createWorldCharacter(
+        world.characters,
+        world.cells,
+        world.gridSize,
+      );
+      return {
+        ...state,
+        world: {
+          ...world,
+          characters: [...world.characters, character],
+          // Mid-run the controls stay with the explorer being played.
+          activeCharacterId: world.explore
+            ? world.activeCharacterId
+            : character.id,
+        },
+      };
+    }
+
+    case "select-character": {
+      const { world } = state;
+      const character = world.characters.find(
+        (candidate) => candidate.id === action.id,
+      );
+      if (!character) return state;
+      if (
+        world.activeCharacterId === character.id &&
+        world.explore?.characterId !== character.id
+      ) {
+        return state;
+      }
+
+      // While exploring, picking someone else hands over the controls and
+      // starts their run at the entry gate.
+      const explore =
+        world.explore && world.explore.characterId !== character.id
+          ? createExploreState(world.cells, world.gridSize, character)
+          : world.explore;
+      return {
+        ...state,
+        world: {
+          ...world,
+          activeCharacterId: character.id,
+          explore,
+        },
+      };
+    }
+
+    case "update-character": {
+      const { world } = state;
+      const existing = world.characters.find(
+        (character) => character.id === action.id,
+      );
+      if (!existing) return state;
+
+      const next: WorldCharacter = { ...existing, ...action.changes };
+      next.name = next.name.slice(0, MAX_CHARACTER_NAME_LENGTH);
+      if (!isInsideWorld(world.gridSize, next.col, next.row)) {
+        next.col = existing.col;
+        next.row = existing.row;
+      }
+      const unchanged =
+        next.name === existing.name &&
+        next.style === existing.style &&
+        next.color === existing.color &&
+        next.col === existing.col &&
+        next.row === existing.row &&
+        next.facing === existing.facing;
+      if (unchanged) return state;
+
+      return {
+        ...state,
+        world: {
+          ...world,
+          characters: world.characters.map((character) =>
+            character.id === action.id ? next : character,
+          ),
+        },
+      };
+    }
+
+    case "remove-character": {
+      const { world } = state;
+      const remaining = world.characters.filter(
+        (character) => character.id !== action.id,
+      );
+      if (remaining.length === world.characters.length) return state;
+
+      let activeCharacterId = world.activeCharacterId;
+      if (
+        activeCharacterId === action.id ||
+        !remaining.some((character) => character.id === activeCharacterId)
+      ) {
+        activeCharacterId = remaining[0]?.id ?? null;
+      }
+
+      let explore = world.explore;
+      if (explore?.characterId === action.id) {
+        const successor =
+          remaining.find((character) => character.id === activeCharacterId) ??
+          remaining[0] ??
+          null;
+        if (successor) {
+          activeCharacterId = successor.id;
+          explore = createExploreState(world.cells, world.gridSize, successor);
+        } else {
+          explore = null;
+        }
+      }
+
+      return {
+        ...state,
+        world: {
+          ...world,
+          characters: remaining,
+          activeCharacterId,
+          explore,
+        },
+      };
+    }
+
+    case "set-exploring": {
+      const { world } = state;
+      if (!action.enabled) {
+        if (!world.explore) return state;
+        return { ...state, world: { ...world, explore: null } };
+      }
+      if (world.explore) return state;
+
+      const character =
+        world.characters.find(
+          (candidate) => candidate.id === world.activeCharacterId,
+        ) ?? world.characters[0];
+      if (!character) return state;
+
+      return {
+        ...state,
+        world: {
+          ...world,
+          activeCharacterId: character.id,
+          explore: createExploreState(world.cells, world.gridSize, character),
+        },
+      };
+    }
+
+    case "explore-move": {
+      const { world } = state;
+      if (!world.explore) return state;
+      const explore = stepExplore(
+        world.explore,
+        world.cells,
+        world.gridSize,
+        action.direction,
+      );
+      if (explore === world.explore) return state;
+      return { ...state, world: { ...world, explore } };
+    }
+
+    case "explore-reset": {
+      const { world } = state;
+      if (!world.explore) return state;
+      const character = world.characters.find(
+        (candidate) => candidate.id === world.explore?.characterId,
+      );
+      if (!character) return state;
+      return {
+        ...state,
+        world: {
+          ...world,
+          explore: createExploreState(world.cells, world.gridSize, character),
+        },
+      };
+    }
+
+    case "explore-switch": {
+      const { world } = state;
+      if (!world.explore || world.characters.length < 2) return state;
+      const next = getNextCharacter(
+        world.characters,
+        world.explore.characterId,
+        action.direction,
+      );
+      if (!next) return state;
+      return {
+        ...state,
+        world: {
+          ...world,
+          activeCharacterId: next.id,
+          explore: createExploreState(world.cells, world.gridSize, next),
+        },
+      };
     }
 
     case "load-project": {
@@ -334,7 +555,7 @@ export function builderReducer(
             ...character,
           })),
           activeCharacterId: project.world.activeCharacterId,
-          exploring: false,
+          explore: null,
           focusToken: state.world.focusToken + 1,
         }),
         objects: project.objects,
