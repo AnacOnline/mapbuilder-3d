@@ -2,6 +2,7 @@ import {
   Box,
   ChevronRight,
   Keyboard,
+  LayoutGrid,
   Mountain,
   SlidersHorizontal,
   type LucideIcon,
@@ -13,6 +14,7 @@ import { ObjectTab } from "./ObjectTab";
 import { TerrainTab } from "./TerrainTab";
 import { ToolOptions } from "./ToolOptions";
 import { ViewSettingsTab } from "./ViewSettingsTab";
+import { WorldTab } from "./WorldTab";
 
 interface InspectorTabDefinition {
   id: InspectorTab;
@@ -23,12 +25,14 @@ interface InspectorTabDefinition {
 const INSPECTOR_TABS: InspectorTabDefinition[] = [
   { id: "view", label: "View", icon: SlidersHorizontal },
   { id: "terrain", label: "Terrain", icon: Mountain },
+  { id: "world", label: "World", icon: LayoutGrid },
   { id: "object", label: "Object", icon: Box },
   { id: "guide", label: "Guide", icon: Keyboard },
 ];
 
 function ActiveTab({ tab }: { tab: InspectorTab }) {
   if (tab === "terrain") return <TerrainTab />;
+  if (tab === "world") return <WorldTab />;
   if (tab === "object") return <ObjectTab />;
   if (tab === "guide") return <GuideTab />;
   return <ViewSettingsTab />;

@@ -6,6 +6,7 @@ import {
   type Camera,
   type Object3D,
 } from "three";
+import { worldToCell, type WorldCell } from "../../world";
 
 export interface GroundPoint {
   x: number;
@@ -91,4 +92,22 @@ export function pickGroundPoint(
   }
 
   return { x: Math.round(hitX), z: Math.round(hitZ) };
+}
+
+/**
+ * Intersect the pointer ray with the flat tile layer and translate the hit
+ * into a grid cell. Returns null outside the tile world.
+ */
+export function pickWorldCell(
+  camera: Camera,
+  canvas: HTMLCanvasElement,
+  event: PointerEvent,
+  gridSize: number,
+): WorldCell | null {
+  if (!setRayFromPointer(camera, canvas, event)) return null;
+
+  const hit = raycaster.ray.intersectPlane(groundPlane, groundHit);
+  if (!hit) return null;
+
+  return worldToCell(gridSize, hit.x, hit.z);
 }

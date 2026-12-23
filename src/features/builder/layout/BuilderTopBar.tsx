@@ -13,6 +13,7 @@ import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { IconButton } from "../../../components/ui/IconButton";
 import { Logo } from "../../../components/ui/Logo";
 import { useBuilder } from "../../../state/builder";
+import { summarizeWorld } from "../../../world";
 import { ExportDialog } from "../overlays/ExportDialog";
 import { ProjectDrawer } from "../overlays/ProjectDrawer";
 
@@ -23,14 +24,17 @@ export function BuilderTopBar() {
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
-  const objectCount = state.objects.length;
+  const tileCount = summarizeWorld(state.world.cells).tiles;
+  const characterCount = state.world.characters.length;
+  const hasDraft =
+    state.objects.length > 0 || tileCount > 0 || characterCount > 0;
 
   const openProjectMenu = () => setProjectMenuOpen(true);
 
   const requestNewProject = () => {
     setProjectMenuOpen(false);
 
-    if (objectCount === 0) {
+    if (!hasDraft) {
       dispatch({ type: "new-project" });
       return;
     }
@@ -43,10 +47,24 @@ export function BuilderTopBar() {
     setNewProjectOpen(false);
   };
 
+  const draftParts = [
+    state.objects.length > 0
+      ? `${state.objects.length} ${
+          state.objects.length === 1 ? "object" : "objects"
+        }`
+      : null,
+    tileCount > 0
+      ? `${tileCount} ${tileCount === 1 ? "tile" : "tiles"}`
+      : null,
+    characterCount > 0
+      ? `${characterCount} ${
+          characterCount === 1 ? "character" : "characters"
+        }`
+      : null,
+  ].filter((part): part is string => part !== null);
+
   const newProjectDescription =
-    (objectCount === 1
-      ? `This removes 1 object from “${state.projectName}” `
-      : `This removes all ${objectCount} objects from “${state.projectName}” `) +
+    `This removes ${draftParts.join(", ")} from “${state.projectName}” ` +
     "and resets the workspace. This can't be undone.";
 
   return (

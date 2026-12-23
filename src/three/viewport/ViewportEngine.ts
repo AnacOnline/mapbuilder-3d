@@ -16,10 +16,12 @@ import type {
 } from "three/examples/jsm/controls/TransformControls.js";
 import type { TerrainData } from "../../terrain/types";
 import type { BuilderTool, SceneObject } from "../../state/builder";
+import type { WorldCell, WorldMapData } from "../../world";
 import { createTransformGizmo } from "../interaction/createTransformGizmo";
 import {
   pickGroundPoint,
   pickObjectId,
+  pickWorldCell,
   type GroundPoint,
 } from "../interaction/pickInScene";
 import {
@@ -32,6 +34,7 @@ import {
   createTerrainSurface,
   type TerrainSurface,
 } from "../terrain/createTerrainSurface";
+import { createWorldSurface, type WorldSurface } from "../world";
 import { createViewportCamera } from "./createCamera";
 import { createViewportControls } from "./createControls";
 import { createViewportLighting, type ViewportLighting } from "./createLighting";
@@ -55,6 +58,8 @@ export interface ViewportCallbacks {
   onTransformCommit: (objectId: string, transform: ObjectTransformSnapshot) => void;
   /** Fired when the shape or plane tool clicks the ground. */
   onPlace: (point: GroundPoint) => void;
+  /** Fired when the Tiles tool paints a grid cell (press, then each new cell). */
+  onPaintCell: (col: number, row: number) => void;
 }
 
 const GIZMO_MODES: Partial<Record<BuilderTool, TransformControlsMode>> = {
@@ -95,6 +100,11 @@ export class ViewportEngine {
   private readonly bounds = new Box3();
   private selectionBox: BoxHelper | null = null;
   private terrain: TerrainSurface | null = null;
+  private worldSurface: WorldSurface | null = null;
+  private worldGridSize: number | null = null;
+  /** Pointer currently painting tiles, or null when not in a paint stroke. */
+  private paintPointerId: number | null = null;
+  private lastPaintedCell: WorldCell | null = null;
 
   private activeTool: BuilderTool = "select";
   private selectedId: string | null = null;
@@ -137,7 +147,10 @@ export class ViewportEngine {
 
     const canvas = this.renderer.domElement;
     canvas.addEventListener("pointerdown", this.handlePointerDown);
+    canvas.addEventListener("pointermove", this.handlePointerMove);
     canvas.addEventListener("pointerup", this.handlePointerUp);
+    canvas.addEventListener("pointercancel", this.handlePointerUp);
+    canvas.addEventListener("pointerleave", this.handlePointerLeave);
 
     // ResizeObserver reacts to panel toggles and window resizes alike.
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -217,9 +230,48 @@ export class ViewportEngine {
     this.terrain.update(data);
   }
 
+  /**
+   * Mirror the builder's tile world onto the scene. The surface keeps its own
+   * instanced meshes and only rebuilds when the grid size or cells changed.
+   */
+  syncWorld(data: WorldMapData): void {
+    this.worldGridSize = data.gridSize;
+
+    if (!this.worldSurface) {
+      this.worldSurface = createWorldSurface(data, this.wireframeEnabled);
+      this.scene.add(this.worldSurface.root);
+      return;
+    }
+
+    this.worldSurface.update(data);
+  }
+
+  /** Pull the camera back along a diagonal so the entire tile grid fits. */
+  frameWorld(gridSize: number): void {
+    const distance = gridSize * 1.72;
+    const target = this.controls.target;
+    target.set(0, 0.35, 0);
+    this.camera.position.set(
+      target.x + 0.49 * distance,
+      target.y + 0.55 * distance,
+      target.z + 0.7 * distance,
+    );
+    this.controls.update();
+  }
+
   /** Switch tool: toggles the gizmo mode and what a canvas click does. */
   setActiveTool(tool: BuilderTool): void {
     this.activeTool = tool;
+
+    // The Tiles tool takes over left-drag for painting; orbit stays on the
+    // other tools and right-drag pan + wheel zoom keep working everywhere.
+    this.controls.enableRotate = tool !== "paint";
+
+    if (tool !== "paint") {
+      this.endPaintStroke();
+      this.worldSurface?.setHover(null);
+    }
+
     this.updateTransformControls();
   }
 
@@ -250,7 +302,10 @@ export class ViewportEngine {
     const canvas = this.renderer.domElement;
     this.renderer.setAnimationLoop(null);
     canvas.removeEventListener("pointerdown", this.handlePointerDown);
+    canvas.removeEventListener("pointermove", this.handlePointerMove);
     canvas.removeEventListener("pointerup", this.handlePointerUp);
+    canvas.removeEventListener("pointercancel", this.handlePointerUp);
+    canvas.removeEventListener("pointerleave", this.handlePointerLeave);
     this.resizeObserver.disconnect();
 
     this.transformControls.removeEventListener(
@@ -263,6 +318,9 @@ export class ViewportEngine {
 
     this.disposeSelectionBox();
     this.disposeTerrain();
+    this.disposeWorld();
+    this.worldGridSize = null;
+    this.endPaintStroke();
 
     for (const mesh of this.objectMeshes.values()) {
       this.scene.remove(mesh);
@@ -299,6 +357,25 @@ export class ViewportEngine {
   private readonly handlePointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
 
+    // Tiles tool: a press starts a paint stroke; dragging across new cells
+    // keeps painting in handlePointerMove. Orbit rotation is disabled while
+    // this tool is active, so the left button belongs to painting.
+    if (this.activeTool === "paint") {
+      this.pointerDown = null;
+      const cell = this.pickWorldTileCell(event);
+      if (!cell) return;
+
+      this.paintPointerId = event.pointerId;
+      this.lastPaintedCell = cell;
+      try {
+        this.renderer.domElement.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture is an optimisation; painting still works without it.
+      }
+      this.callbacks.onPaintCell(cell.col, cell.row);
+      return;
+    }
+
     // TransformControls (constructed before these listeners) sets `dragging` or
     // `axis` when the press lands on a gizmo handle. That gesture belongs to
     // the gizmo and must not be mistaken for a select or place click.
@@ -310,7 +387,41 @@ export class ViewportEngine {
     this.pointerDown = { x: event.clientX, y: event.clientY };
   };
 
+  private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.activeTool !== "paint") return;
+
+    const cell = this.pickWorldTileCell(event);
+    this.worldSurface?.setHover(cell);
+
+    if (this.paintPointerId !== event.pointerId || !cell) return;
+
+    const last = this.lastPaintedCell;
+    if (last && last.col === cell.col && last.row === cell.row) return;
+
+    this.lastPaintedCell = cell;
+    this.callbacks.onPaintCell(cell.col, cell.row);
+  };
+
+  private readonly handlePointerLeave = (): void => {
+    if (this.activeTool === "paint" && this.paintPointerId === null) {
+      this.worldSurface?.setHover(null);
+    }
+  };
+
   private readonly handlePointerUp = (event: PointerEvent): void => {
+    if (this.activeTool === "paint") {
+      if (
+        this.paintPointerId !== null &&
+        this.paintPointerId === event.pointerId
+      ) {
+        this.endPaintStroke();
+        if (event.type === "pointercancel") {
+          this.worldSurface?.setHover(null);
+        }
+      }
+      return;
+    }
+
     const start = this.pointerDown;
     this.pointerDown = null;
     if (!start || event.button !== 0) return;
@@ -325,8 +436,25 @@ export class ViewportEngine {
     this.handleCanvasClick(event);
   };
 
+  private endPaintStroke(): void {
+    this.paintPointerId = null;
+    this.lastPaintedCell = null;
+  }
+
+  private pickWorldTileCell(event: PointerEvent): WorldCell | null {
+    if (this.worldGridSize === null) return null;
+    return pickWorldCell(
+      this.camera,
+      this.renderer.domElement,
+      event,
+      this.worldGridSize,
+    );
+  }
+
   private handleCanvasClick(event: PointerEvent): void {
     const canvas = this.renderer.domElement;
+
+    if (this.activeTool === "paint") return;
 
     if (this.activeTool === "plane" || this.activeTool === "shape") {
       const terrainMesh = this.terrain?.root.visible ? this.terrain.mesh : null;
@@ -440,6 +568,14 @@ export class ViewportEngine {
     this.scene.remove(this.terrain.root);
     this.terrain.dispose();
     this.terrain = null;
+  }
+
+  private disposeWorld(): void {
+    if (!this.worldSurface) return;
+
+    this.scene.remove(this.worldSurface.root);
+    this.worldSurface.dispose();
+    this.worldSurface = null;
   }
 
   /* ------------------------------------------------------------------------

@@ -1,11 +1,33 @@
 import type { TerrainData, TerrainSettings } from "../../terrain/types";
 import type {
+  CharacterStyle,
+  WorldBrush,
+  WorldCell,
+  WorldCharacter,
+  WorldFacing,
+  WorldGridSize,
+  WorldPrototypeId,
+  WorldTileKind,
+} from "../../world";
+import type {
   ObjectColor,
   PrimitiveShape,
   SceneObjectKind,
 } from "../../utils/sceneCatalog";
 
-export type { ObjectColor, PrimitiveShape, SceneObjectKind };
+export type {
+  CharacterStyle,
+  ObjectColor,
+  PrimitiveShape,
+  SceneObjectKind,
+  WorldBrush,
+  WorldCell,
+  WorldCharacter,
+  WorldFacing,
+  WorldGridSize,
+  WorldPrototypeId,
+  WorldTileKind,
+};
 
 /** Tools available in the builder's left utility rail. */
 export type BuilderTool =
@@ -15,10 +37,11 @@ export type BuilderTool =
   | "scale"
   | "plane"
   | "shape"
-  | "extrude";
+  | "extrude"
+  | "paint";
 
 /** Tabs shown in the right-hand Properties panel. */
-export type InspectorTab = "view" | "terrain" | "object" | "guide";
+export type InspectorTab = "view" | "terrain" | "world" | "object" | "guide";
 
 /** Toggleable display options for the 3D viewport. */
 export interface ViewportSettings {
@@ -50,6 +73,37 @@ export interface TerrainState {
   requestId: number;
   data: TerrainData | null;
   error: string | null;
+}
+
+/* --------------------------------------------------------------------------
+   Tile world
+   -------------------------------------------------------------------------- */
+
+/**
+ * Builder-owned tile map. Geometry-free plain data: the Three.js surface and
+ * the 2D canvas renderer both read the dense row-major `cells` array.
+ */
+export interface WorldState {
+  gridSize: WorldGridSize;
+  /** Row-major tile kinds, length `gridSize * gridSize`. */
+  cells: readonly WorldTileKind[];
+  /** Palette selection used by the 3D paint tool and the 2D editor. */
+  brush: WorldBrush;
+  characters: WorldCharacter[];
+  activeCharacterId: string | null;
+  /** Runtime Explore mode flag; never written to project files. */
+  exploring: boolean;
+  /** Bumped when the camera should reframe the tile grid; never persisted. */
+  focusToken: number;
+}
+
+/** Encoded tile world as stored in `.mapbuilder.json`. */
+export interface ProjectWorldData {
+  gridSize: WorldGridSize;
+  /** One single-character tile code per cell, row-major from the north-west. */
+  rows: string[];
+  characters: WorldCharacter[];
+  activeCharacterId: string | null;
 }
 
 /* --------------------------------------------------------------------------
@@ -101,6 +155,7 @@ export interface ProjectData {
     enabled: boolean;
     settings: TerrainSettings;
   };
+  world: ProjectWorldData;
   objects: SceneObject[];
 }
 
@@ -115,6 +170,7 @@ export interface BuilderState {
   /** Height of the next extrusion, in world units. */
   extrudeHeight: number;
   terrain: TerrainState;
+  world: WorldState;
   objects: SceneObject[];
   selectedId: string | null;
 }
@@ -141,6 +197,11 @@ export type BuilderAction =
   | { type: "terrain-ready"; requestId: number; data: TerrainData }
   | { type: "terrain-error"; requestId: number; message: string }
   | { type: "terrain-retry" }
+  | { type: "apply-world-prototype"; prototype: WorldPrototypeId }
+  | { type: "clear-world" }
+  | { type: "set-world-grid-size"; gridSize: WorldGridSize }
+  | { type: "set-world-brush"; brush: WorldBrush }
+  | { type: "paint-world-cell"; col: number; row: number }
   | { type: "load-project"; project: ProjectData }
   | { type: "add-object"; object: SceneObject }
   | { type: "select-object"; id: string | null }

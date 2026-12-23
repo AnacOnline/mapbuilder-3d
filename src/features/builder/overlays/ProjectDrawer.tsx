@@ -7,6 +7,7 @@ import {
   FileUp,
   FolderOpen,
   Keyboard,
+  LayoutGrid,
   Mountain,
   Save,
   SlidersHorizontal,
@@ -34,6 +35,7 @@ import {
 } from "../../../state/builder";
 import { DEFAULT_TERRAIN_SETTINGS } from "../../../terrain";
 import { downloadBlob, formatBytes } from "../../../utils/download";
+import { WORLD_DEFAULT_GRID_SIZE, summarizeWorld } from "../../../world";
 import { getToolById } from "../tools";
 
 interface WorkspaceLink {
@@ -55,6 +57,12 @@ const WORKSPACE_LINKS: WorkspaceLink[] = [
     title: "Terrain generator",
     description: "Presets, seed, relief and heightfield stats",
     icon: Mountain,
+  },
+  {
+    tab: "world",
+    title: "Tile world",
+    description: "Starter layouts, tile brushes and grid size",
+    icon: LayoutGrid,
   },
   {
     tab: "object",
@@ -88,12 +96,15 @@ function getErrorMessage(error: unknown, fallback: string): string {
  * project keeps them, while scene, tool and terrain settings are replaced.
  */
 function hasDraftWork(state: BuilderState): boolean {
-  const { terrain } = state;
+  const { terrain, world } = state;
   return (
     state.objects.length > 0 ||
     state.projectName !== DEFAULT_PROJECT_NAME ||
     state.activeShape !== "box" ||
     state.extrudeHeight !== DEFAULT_EXTRUDE_HEIGHT ||
+    world.gridSize !== WORLD_DEFAULT_GRID_SIZE ||
+    world.characters.length > 0 ||
+    world.cells.some((kind) => kind !== "void") ||
     !terrain.enabled ||
     terrain.settings.preset !== DEFAULT_TERRAIN_SETTINGS.preset ||
     terrain.settings.seed !== DEFAULT_TERRAIN_SETTINGS.seed ||
@@ -130,6 +141,7 @@ export function ProjectDrawer({
   const selected =
     state.objects.find((object) => object.id === state.selectedId) ?? null;
   const activeTool = getToolById(state.activeTool);
+  const tileCount = summarizeWorld(state.world.cells).tiles;
 
   const handleRename = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -269,9 +281,9 @@ export function ProjectDrawer({
             }}
           />
           <p className="project-file-hint">
-            One {PROJECT_FILE_EXTENSION} file keeps your objects, shapes, tool
-            settings and terrain seed. Opening a project rebuilds its terrain
-            from those settings.
+            One {PROJECT_FILE_EXTENSION} file keeps your objects, shapes, tile
+            world, characters, tool settings and terrain seed. Opening a
+            project rebuilds its terrain from those settings.
           </p>
           {fileFeedback ? (
             <p
@@ -356,6 +368,16 @@ export function ProjectDrawer({
             <div className="panel-facts__row">
               <dt>Objects</dt>
               <dd>{state.objects.length}</dd>
+            </div>
+            <div className="panel-facts__row">
+              <dt>Tiles</dt>
+              <dd>
+                {tileCount} on {state.world.gridSize} × {state.world.gridSize}
+              </dd>
+            </div>
+            <div className="panel-facts__row">
+              <dt>Characters</dt>
+              <dd>{state.world.characters.length}</dd>
             </div>
             <div className="panel-facts__row">
               <dt>Selected</dt>

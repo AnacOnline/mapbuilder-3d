@@ -3,6 +3,7 @@ export {
   DEFAULT_EXTRUDE_HEIGHT,
   DEFAULT_PROJECT_NAME,
   MAX_PROJECT_NAME_LENGTH,
+  createEmptyWorldState,
 } from "./initialState";
 export { useBuilder } from "./useBuilder";
 export {
@@ -16,11 +17,13 @@ export type {
   BuilderAction,
   BuilderState,
   BuilderTool,
+  CharacterStyle,
   InspectorTab,
   ObjectColor,
   PanelVisibility,
   PrimitiveShape,
   ProjectData,
+  ProjectWorldData,
   SceneObject,
   SceneObjectKind,
   SceneObjectPatch,
@@ -29,4 +32,12 @@ export type {
   TerrainState,
   TerrainStatus,
   ViewportSettings,
+  WorldBrush,
+  WorldCell,
+  WorldCharacter,
+  WorldFacing,
+  WorldGridSize,
+  WorldPrototypeId,
+  WorldState,
+  WorldTileKind,
 } from "./types";

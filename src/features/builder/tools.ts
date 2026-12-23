@@ -3,6 +3,7 @@ import {
   Box,
   MousePointer2,
   Move3D,
+  Paintbrush,
   Rotate3D,
   Scaling,
   SquareDashed,
@@ -82,6 +83,15 @@ export const BUILDER_TOOLS: BuilderToolDefinition[] = [
     icon: ArrowUpFromLine,
     group: "create",
     shortcut: "E",
+  },
+  {
+    id: "paint",
+    label: "Tiles",
+    description:
+      "Click or drag on the ground to paint with the active tile brush.",
+    icon: Paintbrush,
+    group: "create",
+    shortcut: "T",
   },
 ];
 

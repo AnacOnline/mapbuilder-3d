@@ -50,7 +50,8 @@ export function useBuilderShortcuts(): void {
         if (
           state.activeTool === "plane" ||
           state.activeTool === "shape" ||
-          state.activeTool === "extrude"
+          state.activeTool === "extrude" ||
+          state.activeTool === "paint"
         ) {
           dispatch({ type: "set-tool", tool: "select" });
         } else if (state.selectedId) {

@@ -3,11 +3,48 @@ import {
   normalizeTerrainSettings,
 } from "../../terrain/settings";
 import {
+  WORLD_GRID_SIZES,
+  createEmptyWorldCells,
+  getBrushTileKind,
+  getWorldPrototype,
+  isInsideWorld,
+  parseWorldRows,
+  resizeWorldCells,
+  setWorldCell,
+} from "../../world";
+import {
   DEFAULT_EXTRUDE_HEIGHT,
   DEFAULT_PROJECT_NAME,
   MAX_PROJECT_NAME_LENGTH,
+  createEmptyWorldState,
 } from "./initialState";
-import type { BuilderAction, BuilderState } from "./types";
+import type { BuilderAction, BuilderState, WorldState } from "./types";
+
+/** Clamp characters after the grid changed and keep the active id valid. */
+function settleWorld(
+  world: Omit<WorldState, "brush" | "focusToken"> & { focusToken?: number },
+  brush: WorldState["brush"] = "floor",
+): WorldState {
+  const { gridSize, characters } = world;
+  const inside = characters.filter((character) =>
+    isInsideWorld(gridSize, character.col, character.row),
+  );
+  const activeCharacterId =
+    world.activeCharacterId &&
+    inside.some((character) => character.id === world.activeCharacterId)
+      ? world.activeCharacterId
+      : (inside[0]?.id ?? null);
+
+  return {
+    gridSize,
+    cells: world.cells,
+    brush,
+    characters: inside,
+    activeCharacterId,
+    exploring: false,
+    focusToken: world.focusToken ?? 0,
+  };
+}
 
 /** Pure reducer — every workspace change goes through one of these actions. */
 export function builderReducer(
@@ -43,6 +80,7 @@ export function builderReducer(
           requestId: state.terrain.requestId + 1,
           error: null,
         },
+        world: createEmptyWorldState(),
         objects: [],
         selectedId: null,
       };
@@ -169,11 +207,93 @@ export function builderReducer(
       };
     }
 
+    case "apply-world-prototype": {
+      const prototype = getWorldPrototype(action.prototype);
+      return {
+        ...state,
+        // Starter layouts use a flat studio plane; the island terrain can be
+        // switched back on from the Terrain tab without touching the tiles.
+        terrain: { ...state.terrain, enabled: false, status: "idle", error: null },
+        world: settleWorld(
+          {
+            gridSize: prototype.gridSize,
+            cells: prototype.cells.slice(),
+            characters: prototype.characters.map((character) => ({
+              ...character,
+            })),
+            activeCharacterId: prototype.activeCharacterId,
+            exploring: false,
+            focusToken: state.world.focusToken + 1,
+          },
+          state.world.brush,
+        ),
+      };
+    }
+
+    case "clear-world":
+      return {
+        ...state,
+        world: {
+          ...state.world,
+          cells: createEmptyWorldCells(state.world.gridSize),
+          characters: [],
+          activeCharacterId: null,
+          exploring: false,
+        },
+      };
+
+    case "set-world-grid-size": {
+      const { world } = state;
+      if (
+        world.gridSize === action.gridSize ||
+        !(WORLD_GRID_SIZES as readonly number[]).includes(action.gridSize)
+      ) {
+        return state;
+      }
+
+      return {
+        ...state,
+        world: settleWorld(
+          {
+            gridSize: action.gridSize,
+            cells: resizeWorldCells(world.cells, world.gridSize, action.gridSize),
+            characters: world.characters,
+            activeCharacterId: world.activeCharacterId,
+            exploring: false,
+            focusToken: world.focusToken + 1,
+          },
+          world.brush,
+        ),
+      };
+    }
+
+    case "set-world-brush":
+      return {
+        ...state,
+        world: { ...state.world, brush: action.brush },
+      };
+
+    case "paint-world-cell": {
+      const { world } = state;
+      const kind = getBrushTileKind(world.brush);
+      const cells = setWorldCell(
+        world.cells,
+        world.gridSize,
+        action.col,
+        action.row,
+        kind,
+      );
+      if (cells === world.cells) return state;
+
+      return { ...state, world: { ...world, cells } };
+    }
+
     case "load-project": {
       const { project } = action;
       // Replace the draft in one step. Terrain data is not stored in project
       // files, so the worker rebuilds it from the saved settings; keeping the
       // previous field visible avoids an empty frame while that runs.
+      const cells = parseWorldRows(project.world.rows, project.world.gridSize);
       return {
         ...state,
         projectName: project.projectName,
@@ -189,6 +309,16 @@ export function builderReducer(
           requestId: state.terrain.requestId + 1,
           error: null,
         },
+        world: settleWorld({
+          gridSize: project.world.gridSize,
+          cells,
+          characters: project.world.characters.map((character) => ({
+            ...character,
+          })),
+          activeCharacterId: project.world.activeCharacterId,
+          exploring: false,
+          focusToken: state.world.focusToken + 1,
+        }),
         objects: project.objects,
         selectedId: null,
       };

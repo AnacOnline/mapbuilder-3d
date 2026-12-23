@@ -1,10 +1,23 @@
-import { ChevronLeft, Eye, EyeOff, Layers, Mountain } from "lucide-react";
+import {
+  ChevronLeft,
+  Eye,
+  EyeOff,
+  Layers,
+  LayoutGrid,
+  Mountain,
+} from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { IconButton } from "../../../components/ui/IconButton";
 import { useBuilder } from "../../../state/builder";
 import { getTerrainPreset } from "../../../terrain";
+import { summarizeWorld } from "../../../world";
 import { OBJECT_KIND_ICONS } from "../objectCatalog";
 import { TERRAIN_STATUS_LABELS } from "../terrainStatus";
+import { WorldCanvasPreview } from "../world/WorldCanvasPreview";
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
 
 /** Left utility panel: scene outliner, terrain summary and project facts. */
 export function ScenePanel() {
@@ -13,9 +26,18 @@ export function ScenePanel() {
   const terrainPreset = getTerrainPreset(terrain.settings.preset);
   const terrainStatus = terrain.enabled ? terrain.status : "idle";
   const terrainStats = terrain.data?.stats ?? null;
+  const worldSummary = summarizeWorld(state.world.cells);
+  const hasWorldTiles = worldSummary.tiles > 0;
 
   const editTerrain = () => {
     dispatch({ type: "set-inspector-tab", tab: "terrain" });
+    if (!state.panels.right) {
+      dispatch({ type: "set-panel", panel: "right", open: true });
+    }
+  };
+
+  const editWorld = () => {
+    dispatch({ type: "set-inspector-tab", tab: "world" });
     if (!state.panels.right) {
       dispatch({ type: "set-panel", panel: "right", open: true });
     }
@@ -162,6 +184,59 @@ export function ScenePanel() {
             onClick={editTerrain}
           >
             Edit terrain
+          </Button>
+        </section>
+
+        <section className="panel-section" aria-labelledby="world-summary-heading">
+          <div className="panel-section__header">
+            <span id="world-summary-heading">Tile world</span>
+            <span className="panel-count">
+              {state.world.gridSize} × {state.world.gridSize}
+            </span>
+          </div>
+
+          <div className="world-card">
+            <WorldCanvasPreview
+              data={state.world}
+              className="world-card__thumb"
+            />
+            <div className="world-card__copy">
+              <p className="world-card__title">
+                {hasWorldTiles
+                  ? `${worldSummary.tiles} ${
+                      worldSummary.tiles === 1 ? "tile" : "tiles"
+                    } placed`
+                  : "Empty tile grid"}
+              </p>
+              {hasWorldTiles ? (
+                <>
+                  <p className="world-card__meta">
+                    {worldSummary.walkable} walkable ·{" "}
+                    {plural(worldSummary.walls, "wall")} ·{" "}
+                    {plural(worldSummary.houses, "house")}
+                  </p>
+                  <p className="world-card__meta">
+                    {plural(worldSummary.entries, "entry")} ·{" "}
+                    {plural(worldSummary.exits, "exit")} ·{" "}
+                    {plural(state.world.characters.length, "character")}
+                  </p>
+                </>
+              ) : (
+                <p className="world-card__meta">
+                  Start blank with any brush, or apply a ready-made layout.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            className="world-card__action"
+            iconLeft={<LayoutGrid size={14} />}
+            onClick={editWorld}
+          >
+            Open World tab
           </Button>
         </section>
 

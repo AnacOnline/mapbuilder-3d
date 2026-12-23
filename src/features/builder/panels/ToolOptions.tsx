@@ -1,4 +1,9 @@
-import { ArrowUpFromLine, Plus, SquareDashed } from "lucide-react";
+import {
+  ArrowUpFromLine,
+  LayoutGrid,
+  Plus,
+  SquareDashed,
+} from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { NumberField } from "../../../components/ui/NumberField";
 import {
@@ -7,6 +12,7 @@ import {
   useBuilder,
 } from "../../../state/builder";
 import { sampleTerrainSupportY } from "../../../terrain";
+import { getWorldBrushOption } from "../../../world";
 import { SHAPE_OPTIONS } from "../objectCatalog";
 import { getToolById } from "../tools";
 
@@ -21,12 +27,14 @@ export function ToolOptions() {
   if (
     state.activeTool !== "shape" &&
     state.activeTool !== "plane" &&
-    state.activeTool !== "extrude"
+    state.activeTool !== "extrude" &&
+    state.activeTool !== "paint"
   ) {
     return null;
   }
 
   const ToolIcon = tool.icon;
+  const activeBrush = getWorldBrushOption(state.world.brush);
   const activeShape =
     SHAPE_OPTIONS.find((option) => option.id === state.activeShape) ??
     SHAPE_OPTIONS[0];
@@ -175,6 +183,27 @@ export function ToolOptions() {
               "Select an object in the scene first."
             )}
           </p>
+        </>
+      ) : null}
+
+      {state.activeTool === "paint" ? (
+        <>
+          <p className="tool-options__text">
+            Painting with <strong>{activeBrush.label.toLowerCase()}</strong>.
+            Click or drag on the ground to paint tiles; right-drag still pans
+            the camera, scroll zooms.
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="tool-options__action"
+            iconLeft={<LayoutGrid size={14} />}
+            onClick={() =>
+              dispatch({ type: "set-inspector-tab", tab: "world" })
+            }
+          >
+            Change brush in World tab
+          </Button>
         </>
       ) : null}
     </section>

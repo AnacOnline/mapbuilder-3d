@@ -1,4 +1,5 @@
 import { useBuilder, type BuilderTool } from "../../../state/builder";
+import { summarizeWorld } from "../../../world";
 import { getToolById } from "../tools";
 
 function getContextHints(tool: BuilderTool): readonly string[] {
@@ -8,6 +9,8 @@ function getContextHints(tool: BuilderTool): readonly string[] {
       return ["Click ground: place", "Drag: orbit", "Right-drag: pan", "Scroll: zoom"];
     case "extrude":
       return ["Click object: select", "Extrude: Properties", "Drag: orbit"];
+    case "paint":
+      return ["Click or drag ground: paint", "Right-drag: pan", "Scroll: zoom", "Esc: stop painting"];
     case "move":
     case "rotate":
     case "scale":
@@ -22,6 +25,7 @@ export function StatusBar() {
   const { state } = useBuilder();
   const activeTool = getToolById(state.activeTool);
   const hints = getContextHints(state.activeTool);
+  const tileCount = summarizeWorld(state.world.cells).tiles;
 
   return (
     <footer className="builder-statusbar">
@@ -40,6 +44,8 @@ export function StatusBar() {
 
       <div className="builder-statusbar__group">
         <span>Objects: {state.objects.length}</span>
+        <span className="builder-statusbar__sep" aria-hidden="true" />
+        <span>Tiles: {tileCount}</span>
         <span className="builder-statusbar__sep" aria-hidden="true" />
         <span>Grid: {state.viewport.showGrid ? "On" : "Off"}</span>
       </div>

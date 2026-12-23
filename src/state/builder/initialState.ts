@@ -1,11 +1,25 @@
 import { DEFAULT_TERRAIN_SETTINGS } from "../../terrain/settings";
-import type { BuilderState } from "./types";
+import { WORLD_DEFAULT_GRID_SIZE, createEmptyWorldCells } from "../../world";
+import type { BuilderState, WorldState } from "./types";
 
 const WIDE_SCREEN_QUERY = "(min-width: 961px)";
 
 export const DEFAULT_PROJECT_NAME = "Untitled terrain";
 export const DEFAULT_EXTRUDE_HEIGHT = 1.5;
 export const MAX_PROJECT_NAME_LENGTH = 48;
+
+/** A clean tile world with the default grid, no tiles and no characters. */
+export function createEmptyWorldState(): WorldState {
+  return {
+    gridSize: WORLD_DEFAULT_GRID_SIZE,
+    cells: createEmptyWorldCells(WORLD_DEFAULT_GRID_SIZE),
+    brush: "floor",
+    characters: [],
+    activeCharacterId: null,
+    exploring: false,
+    focusToken: 0,
+  };
+}
 
 /**
  * Panels start open on desktop and closed on narrow screens so the viewport
@@ -39,6 +53,7 @@ export function createInitialBuilderState(): BuilderState {
       data: null,
       error: null,
     },
+    world: createEmptyWorldState(),
     objects: [],
     selectedId: null,
   };

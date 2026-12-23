@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Camera, Sun, TriangleAlert } from "lucide-react";
 import { createPlacementObject, useBuilder } from "../../../state/builder";
 import { sampleTerrainSupportY } from "../../../terrain";
@@ -7,7 +7,13 @@ import {
   type GroundPoint,
   type ViewportEngine,
 } from "../../../three/viewport";
+import { getWorldBrushOption } from "../../../world";
 import { getToolById } from "../tools";
+
+type BrushChipStyle = CSSProperties & {
+  "--brush-color": string;
+  "--brush-edge": string;
+};
 
 function roundTo(value: number, decimals = 2): number {
   const factor = 10 ** decimals;
@@ -30,12 +36,19 @@ export function ViewportStage() {
   const engineRef = useRef<ViewportEngine | null>(null);
   // Latest state for engine callbacks, which are bound once at mount.
   const stateRef = useRef(state);
+  const lastFocusTokenRef = useRef(state.world.focusToken);
   const [initError, setInitError] = useState<string | null>(null);
 
   const activeTool = getToolById(state.activeTool);
   const ToolIcon = activeTool.icon;
   const isPlacing =
     state.activeTool === "plane" || state.activeTool === "shape";
+  const isPainting = state.activeTool === "paint";
+  const brush = getWorldBrushOption(state.world.brush);
+  const brushChipStyle: BrushChipStyle = {
+    "--brush-color": brush.color,
+    "--brush-edge": brush.edgeColor,
+  };
   const { showGrid, showAxes, wireframe } = state.viewport;
 
   useEffect(() => {
@@ -78,6 +91,8 @@ export function ViewportStage() {
             ),
           });
         },
+        onPaintCell: (col, row) =>
+          dispatch({ type: "paint-world-cell", col, row }),
       });
     } catch (error) {
       container.replaceChildren();
@@ -108,6 +123,30 @@ export function ViewportStage() {
     engineRef.current?.syncTerrain(state.terrain.data, state.terrain.enabled);
   }, [state.terrain.data, state.terrain.enabled]);
 
+  // Mirror the tile world (grid size + cells) so the 3D surface rebuilds.
+  useEffect(() => {
+    engineRef.current?.syncWorld({
+      gridSize: state.world.gridSize,
+      cells: state.world.cells,
+    });
+  }, [state.world.gridSize, state.world.cells]);
+
+  // Reframe after a starter layout, grid resize or project load bumped the
+  // focus token. Token 0 is a fresh workspace and keeps the default camera.
+  useEffect(() => {
+    const token = state.world.focusToken;
+    if (token === lastFocusTokenRef.current) return;
+    lastFocusTokenRef.current = token;
+    if (token === 0) return;
+
+    // Keep the island framed as before when a project only contains terrain.
+    const current = stateRef.current;
+    const hasTiles = current.world.cells.some((kind) => kind !== "void");
+    if (!hasTiles && current.terrain.enabled) return;
+
+    engineRef.current?.frameWorld(state.world.gridSize);
+  }, [state.world.focusToken, state.world.gridSize]);
+
   // Tell the engine which tool receives canvas clicks and drives the gizmo.
   useEffect(() => {
     engineRef.current?.setActiveTool(state.activeTool);
@@ -125,7 +164,9 @@ export function ViewportStage() {
 
   return (
     <section
-      className={`viewport-stage${isPlacing ? " viewport-stage--placing" : ""}`}
+      className={`viewport-stage${
+        isPlacing || isPainting ? " viewport-stage--placing" : ""
+      }`}
       aria-label="3D viewport"
     >
       <div ref={containerRef} className="viewport-canvas-host" />
@@ -150,8 +191,21 @@ export function ViewportStage() {
           </div>
           <div className="viewport-stage__overlay viewport-stage__overlay--tool">
             <ToolIcon size={12} aria-hidden="true" />
-            {isPlacing ? `${activeTool.label} · click ground` : activeTool.label}
+            {isPlacing
+              ? `${activeTool.label} · click ground`
+              : isPainting
+                ? `${activeTool.label} · ${brush.label}`
+                : activeTool.label}
           </div>
+          {isPainting ? (
+            <div className="viewport-stage__brush" aria-hidden="true">
+              <span
+                className="viewport-stage__brush-chip"
+                style={brushChipStyle}
+              />
+              Painting {brush.label} · drag on the grid
+            </div>
+          ) : null}
         </>
       )}
     </section>

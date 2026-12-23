@@ -3,13 +3,18 @@ import {
   DEFAULT_PROJECT_NAME,
   MAX_PROJECT_NAME_LENGTH,
   type BuilderState,
+  type CharacterStyle,
   type ObjectColor,
   type PrimitiveShape,
   type ProjectData,
+  type ProjectWorldData,
   type SceneObject,
   type SceneObjectKind,
   type SceneSize,
   type SceneVector3,
+  type WorldCharacter,
+  type WorldFacing,
+  type WorldGridSize,
 } from "../state/builder";
 import {
   isTerrainPresetId,
@@ -23,13 +28,25 @@ import {
   PRIMITIVE_SHAPES,
   SCENE_OBJECT_KINDS,
 } from "../utils/sceneCatalog";
+import {
+  CHARACTER_STYLES,
+  WORLD_DEFAULT_GRID_SIZE,
+  WORLD_FACINGS,
+  WORLD_GRID_SIZES,
+  WORLD_TILE_CODE_TO_KIND,
+  createEmptyWorldCells,
+  encodeWorldRows,
+  isInsideWorld,
+} from "../world";
 
 export const PROJECT_FILE_FORMAT = "map-builder-3d";
-export const PROJECT_FILE_VERSION = 1 as const;
+/** v2 adds the tile world and characters; v1 files still open cleanly. */
+export const PROJECT_FILE_VERSION = 2 as const;
 export const PROJECT_FILE_EXTENSION = ".mapbuilder.json";
 
-/** Guard rail so a malformed file cannot flood the scene with objects. */
+/** Guard rails so a malformed file cannot flood the scene with entries. */
 const MAX_PROJECT_OBJECTS = 500;
+const MAX_PROJECT_CHARACTERS = 200;
 
 /**
  * On-disk `.mapbuilder.json` document. Terrain heightfields are never stored:
@@ -108,6 +125,22 @@ function createLoadedObjectId(index: number, taken: Set<string>): string {
   return id;
 }
 
+function createLoadedCharacterId(
+  index: number,
+  taken: Set<string>,
+): string {
+  let id: string;
+  do {
+    const random =
+      typeof crypto !== "undefined" &&
+      typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    id = `char-${index}-${random}`;
+  } while (taken.has(id));
+  return id;
+}
+
 /** Build a clean, plain-object project snapshot from live builder state. */
 export function createProjectFile(state: BuilderState): ProjectFile {
   return {
@@ -120,6 +153,14 @@ export function createProjectFile(state: BuilderState): ProjectFile {
     terrain: {
       enabled: state.terrain.enabled,
       settings: { ...state.terrain.settings },
+    },
+    world: {
+      gridSize: state.world.gridSize,
+      rows: encodeWorldRows(state.world.cells, state.world.gridSize),
+      characters: state.world.characters.map((character) => ({
+        ...character,
+      })),
+      activeCharacterId: state.world.activeCharacterId,
     },
     objects: state.objects.map((object) => ({
       ...object,
@@ -238,6 +279,151 @@ function parseProjectTerrain(raw: unknown): ProjectData["terrain"] {
   return { enabled: raw.enabled, settings };
 }
 
+/** v1 files predate tile worlds, so they open with a clean empty grid. */
+function createLegacyWorld(): ProjectWorldData {
+  return {
+    gridSize: WORLD_DEFAULT_GRID_SIZE,
+    rows: encodeWorldRows(
+      createEmptyWorldCells(WORLD_DEFAULT_GRID_SIZE),
+      WORLD_DEFAULT_GRID_SIZE,
+    ),
+    characters: [],
+    activeCharacterId: null,
+  };
+}
+
+function parseProjectCharacter(
+  raw: unknown,
+  position: number,
+  gridSize: number,
+  ids: Set<string>,
+): WorldCharacter {
+  const label = `Character ${position}`;
+  if (!isRecord(raw)) {
+    throw new ProjectFileError(`${label} is not valid.`);
+  }
+
+  if (!includes(CHARACTER_STYLES, raw.style)) {
+    throw new ProjectFileError(`${label} has an unknown appearance style.`);
+  }
+  if (!includes(OBJECT_COLORS, raw.color)) {
+    throw new ProjectFileError(`${label} has an unknown colour.`);
+  }
+
+  const col = readFinite(raw.col, `${label} column`);
+  const row = readFinite(raw.row, `${label} row`);
+  if (!isInsideWorld(gridSize, col, row)) {
+    throw new ProjectFileError(
+      `${label} stands outside the ${gridSize} × ${gridSize} tile grid.`,
+    );
+  }
+
+  let id: string;
+  if (
+    typeof raw.id === "string" &&
+    raw.id.trim().length > 0 &&
+    raw.id.length <= 128 &&
+    !ids.has(raw.id)
+  ) {
+    id = raw.id;
+  } else {
+    id = createLoadedCharacterId(position, ids);
+  }
+  ids.add(id);
+
+  const name =
+    typeof raw.name === "string" && raw.name.trim().length > 0
+      ? raw.name.trim().slice(0, 40)
+      : `Explorer ${position}`;
+  const facing: WorldFacing = includes(WORLD_FACINGS, raw.facing)
+    ? raw.facing
+    : "s";
+
+  return {
+    id,
+    name,
+    style: raw.style as CharacterStyle,
+    color: raw.color as ObjectColor,
+    col,
+    row,
+    facing,
+  };
+}
+
+function parseProjectWorld(raw: unknown): ProjectWorldData {
+  if (!isRecord(raw)) {
+    throw new ProjectFileError(
+      "The tile world in this project is missing or damaged.",
+    );
+  }
+
+  if (
+    typeof raw.gridSize !== "number" ||
+    !(WORLD_GRID_SIZES as readonly number[]).includes(raw.gridSize)
+  ) {
+    throw new ProjectFileError(
+      "The tile-world grid size in this project is not supported.",
+    );
+  }
+  const gridSize = raw.gridSize as WorldGridSize;
+
+  if (!Array.isArray(raw.rows) || raw.rows.length !== gridSize) {
+    throw new ProjectFileError(
+      `The tile world in this project must have ${gridSize} rows of ${gridSize} tile codes.`,
+    );
+  }
+
+  const rows: string[] = [];
+  for (let row = 0; row < gridSize; row++) {
+    const line: unknown = raw.rows[row];
+    if (typeof line !== "string" || line.length !== gridSize) {
+      throw new ProjectFileError(
+        `Tile row ${row + 1} must contain exactly ${gridSize} tile codes.`,
+      );
+    }
+    for (const code of line) {
+      if (!(code in WORLD_TILE_CODE_TO_KIND)) {
+        throw new ProjectFileError(
+          `Tile row ${row + 1} contains an unknown tile code "${code}".`,
+        );
+      }
+    }
+    rows.push(line);
+  }
+
+  let characters: WorldCharacter[] = [];
+  if (raw.characters !== undefined) {
+    if (!Array.isArray(raw.characters)) {
+      throw new ProjectFileError(
+        "The character list in this project is malformed.",
+      );
+    }
+    if (raw.characters.length > MAX_PROJECT_CHARACTERS) {
+      throw new ProjectFileError(
+        `This project contains more than ${MAX_PROJECT_CHARACTERS} characters, which is too many to open here.`,
+      );
+    }
+    const ids = new Set<string>();
+    characters = raw.characters.map((entry: unknown, index: number) =>
+      parseProjectCharacter(entry, index + 1, gridSize, ids),
+    );
+  }
+
+  let activeCharacterId: string | null = characters[0]?.id ?? null;
+  if (raw.activeCharacterId !== undefined && raw.activeCharacterId !== null) {
+    if (typeof raw.activeCharacterId !== "string") {
+      throw new ProjectFileError(
+        "The active character in this project is not valid.",
+      );
+    }
+    if (characters.some((character) => character.id === raw.activeCharacterId)) {
+      activeCharacterId = raw.activeCharacterId;
+    }
+  }
+
+  return { gridSize, rows, characters, activeCharacterId };
+}
+
 /**
  * Parse and validate project file text. Everything is checked before the
  * caller replaces the current draft, and clear `ProjectFileError` messages
@@ -264,9 +450,10 @@ export function parseProjectFile(text: string): ProjectFile {
       "This project was saved with a newer version of Map Builder 3D. Update the app, then try again.",
     );
   }
-  if (raw.version !== PROJECT_FILE_VERSION) {
+  if (raw.version !== 1 && raw.version !== PROJECT_FILE_VERSION) {
     throw new ProjectFileError("This project file version is not supported.");
   }
+  const legacyVersion = raw.version === 1;
 
   if (raw.projectName !== undefined && typeof raw.projectName !== "string") {
     throw new ProjectFileError("The project name in this file is not valid.");
@@ -315,6 +502,7 @@ export function parseProjectFile(text: string): ProjectFile {
         ? extrudeHeight
         : DEFAULT_EXTRUDE_HEIGHT,
     terrain: parseProjectTerrain(raw.terrain),
+    world: legacyVersion ? createLegacyWorld() : parseProjectWorld(raw.world),
     objects,
   };
 }
