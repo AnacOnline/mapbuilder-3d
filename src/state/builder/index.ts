@@ -17,6 +17,7 @@ export type {
   BuilderAction,
   BuilderState,
   BuilderTool,
+  BuilderViewMode,
   CharacterStyle,
   InspectorTab,
   ObjectColor,

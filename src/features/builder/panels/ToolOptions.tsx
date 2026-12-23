@@ -188,11 +188,20 @@ export function ToolOptions() {
 
       {state.activeTool === "paint" ? (
         <>
-          <p className="tool-options__text">
-            Painting with <strong>{activeBrush.label.toLowerCase()}</strong>.
-            Click or drag on the ground to paint tiles; right-drag still pans
-            the camera, scroll zooms.
-          </p>
+          {state.viewMode === "2d" ? (
+            <p className="tool-options__text">
+              Painting with <strong>{activeBrush.label.toLowerCase()}</strong>.
+              Click or drag on the 2D map to paint tiles; right-drag erases.
+              Pick another brush from the palette on the map or in the World
+              tab.
+            </p>
+          ) : (
+            <p className="tool-options__text">
+              Painting with <strong>{activeBrush.label.toLowerCase()}</strong>.
+              Click or drag on the ground to paint tiles; right-drag still pans
+              the camera, scroll zooms.
+            </p>
+          )}
           <Button
             variant="secondary"
             size="sm"

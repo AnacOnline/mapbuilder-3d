@@ -47,11 +47,13 @@ export function useBuilderShortcuts(): void {
       }
 
       if (key === "escape") {
+        // In 2D the Tiles tool is the only gesture, so Esc leaves it alone.
         if (
-          state.activeTool === "plane" ||
-          state.activeTool === "shape" ||
-          state.activeTool === "extrude" ||
-          state.activeTool === "paint"
+          state.viewMode === "3d" &&
+          (state.activeTool === "plane" ||
+            state.activeTool === "shape" ||
+            state.activeTool === "extrude" ||
+            state.activeTool === "paint")
         ) {
           dispatch({ type: "set-tool", tool: "select" });
         } else if (state.selectedId) {

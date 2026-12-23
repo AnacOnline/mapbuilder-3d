@@ -1,19 +1,40 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { Camera, Sun, TriangleAlert } from "lucide-react";
 import { createPlacementObject, useBuilder } from "../../../state/builder";
 import { sampleTerrainSupportY } from "../../../terrain";
 import {
   createViewportEngine,
   type GroundPoint,
+  type ViewportCameraPose,
   type ViewportEngine,
 } from "../../../three/viewport";
 import { getWorldBrushOption } from "../../../world";
 import { getToolById } from "../tools";
+import { ViewModeSwitch } from "./ViewModeSwitch";
 
 type BrushChipStyle = CSSProperties & {
   "--brush-color": string;
   "--brush-edge": string;
 };
+
+/**
+ * Camera pose and last framed world token kept by the workspace while the 3D
+ * stage is unmounted in 2D view, so switching back restores the exact camera.
+ */
+export interface ViewportMemory {
+  pose: ViewportCameraPose | null;
+  seenFocusToken: number;
+}
+
+interface ViewportStageProps {
+  memoryRef: RefObject<ViewportMemory>;
+}
 
 function roundTo(value: number, decimals = 2): number {
   const factor = 10 ** decimals;
@@ -30,13 +51,13 @@ function roundTo(value: number, decimals = 2): number {
  *   scene, and forward display settings. Engine gestures come back as
  *   callbacks that dispatch regular builder actions.
  */
-export function ViewportStage() {
+export function ViewportStage({ memoryRef }: ViewportStageProps) {
   const { state, dispatch } = useBuilder();
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewportEngine | null>(null);
   // Latest state for engine callbacks, which are bound once at mount.
   const stateRef = useRef(state);
-  const lastFocusTokenRef = useRef(state.world.focusToken);
+  const lastFocusTokenRef = useRef(0);
   const [initError, setInitError] = useState<string | null>(null);
 
   const activeTool = getToolById(state.activeTool);
@@ -105,13 +126,21 @@ export function ViewportStage() {
       return;
     }
 
+    // Restore the orbit camera saved when the 3D stage was last hidden. The
+    // token memory seeds the focus effect below so a layout applied in 2D
+    // still reframes the camera once the 3D stage comes back.
+    const memory = memoryRef.current;
+    lastFocusTokenRef.current = memory.seenFocusToken;
+    if (memory.pose) engine.setCameraPose(memory.pose);
     engineRef.current = engine;
 
     return () => {
+      memory.pose = engine.getCameraPose();
+      memory.seenFocusToken = lastFocusTokenRef.current;
       engineRef.current = null;
       engine.dispose();
     };
-  }, [dispatch]);
+  }, [dispatch, memoryRef]);
 
   // Reconcile Three.js meshes with the scene objects owned by React state.
   useEffect(() => {
@@ -170,6 +199,8 @@ export function ViewportStage() {
       aria-label="3D viewport"
     >
       <div ref={containerRef} className="viewport-canvas-host" />
+
+      <ViewModeSwitch />
 
       {initError ? (
         <div className="viewport-fallback" role="alert">

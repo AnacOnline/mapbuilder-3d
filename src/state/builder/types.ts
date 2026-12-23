@@ -43,6 +43,9 @@ export type BuilderTool =
 /** Tabs shown in the right-hand Properties panel. */
 export type InspectorTab = "view" | "terrain" | "world" | "object" | "guide";
 
+/** Editor presentation for the tile world: 3D viewport or top-down 2D map. */
+export type BuilderViewMode = "3d" | "2d";
+
 /** Toggleable display options for the 3D viewport. */
 export interface ViewportSettings {
   showGrid: boolean;
@@ -162,6 +165,8 @@ export interface ProjectData {
 export interface BuilderState {
   projectName: string;
   activeTool: BuilderTool;
+  /** Runtime 3D / 2D switch; never written to project files. */
+  viewMode: BuilderViewMode;
   inspectorTab: InspectorTab;
   panels: PanelVisibility;
   viewport: ViewportSettings;
@@ -177,6 +182,7 @@ export interface BuilderState {
 
 export type BuilderAction =
   | { type: "set-tool"; tool: BuilderTool }
+  | { type: "set-view-mode"; mode: BuilderViewMode }
   | { type: "set-inspector-tab"; tab: InspectorTab }
   | { type: "toggle-panel"; panel: keyof PanelVisibility }
   | { type: "set-panel"; panel: keyof PanelVisibility; open: boolean }
@@ -201,7 +207,13 @@ export type BuilderAction =
   | { type: "clear-world" }
   | { type: "set-world-grid-size"; gridSize: WorldGridSize }
   | { type: "set-world-brush"; brush: WorldBrush }
-  | { type: "paint-world-cell"; col: number; row: number }
+  | {
+      type: "paint-world-cell";
+      col: number;
+      row: number;
+      /** Optional explicit tile; defaults to the active brush's tile. */
+      kind?: WorldTileKind;
+    }
   | { type: "load-project"; project: ProjectData }
   | { type: "add-object"; object: SceneObject }
   | { type: "select-object"; id: string | null }

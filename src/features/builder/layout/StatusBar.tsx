@@ -1,8 +1,19 @@
-import { useBuilder, type BuilderTool } from "../../../state/builder";
+import {
+  useBuilder,
+  type BuilderTool,
+  type BuilderViewMode,
+} from "../../../state/builder";
 import { summarizeWorld } from "../../../world";
 import { getToolById } from "../tools";
 
-function getContextHints(tool: BuilderTool): readonly string[] {
+function getContextHints(
+  tool: BuilderTool,
+  viewMode: BuilderViewMode,
+): readonly string[] {
+  if (viewMode === "2d") {
+    return ["Drag on map: paint", "Right-drag: erase", "3D / 2D: switch view"];
+  }
+
   switch (tool) {
     case "plane":
     case "shape":
@@ -24,7 +35,7 @@ function getContextHints(tool: BuilderTool): readonly string[] {
 export function StatusBar() {
   const { state } = useBuilder();
   const activeTool = getToolById(state.activeTool);
-  const hints = getContextHints(state.activeTool);
+  const hints = getContextHints(state.activeTool, state.viewMode);
   const tileCount = summarizeWorld(state.world.cells).tiles;
 
   return (

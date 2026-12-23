@@ -32,6 +32,7 @@ export function createInitialBuilderState(): BuilderState {
   return {
     projectName: DEFAULT_PROJECT_NAME,
     activeTool: "select",
+    viewMode: "3d",
     inspectorTab: "view",
     panels: {
       left: isWideScreen,

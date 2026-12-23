@@ -7,5 +7,6 @@ export {
   ViewportEngine,
   type ObjectTransformSnapshot,
   type ViewportCallbacks,
+  type ViewportCameraPose,
 } from "./ViewportEngine";
 export type { GroundPoint } from "../interaction/pickInScene";

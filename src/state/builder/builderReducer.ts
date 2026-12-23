@@ -53,7 +53,22 @@ export function builderReducer(
 ): BuilderState {
   switch (action.type) {
     case "set-tool":
+      // In the 2D map, every tool except Tiles belongs to the 3D viewport, so
+      // picking one jumps back to 3D with that tool ready.
+      if (state.viewMode === "2d" && action.tool !== "paint") {
+        return { ...state, viewMode: "3d", activeTool: action.tool };
+      }
+      if (state.activeTool === action.tool) return state;
       return { ...state, activeTool: action.tool };
+
+    case "set-view-mode":
+      if (state.viewMode === action.mode) return state;
+      if (action.mode === "2d") {
+        // The 2D map is a tile editor: painting is always the active gesture.
+        return { ...state, viewMode: "2d", activeTool: "paint" };
+      }
+      // Back to 3D: keep the current tool (often Tiles) so painting can go on.
+      return { ...state, viewMode: "3d" };
 
     case "rename-project": {
       const name = action.name.trim().slice(0, MAX_PROJECT_NAME_LENGTH);
@@ -67,6 +82,7 @@ export function builderReducer(
         ...state,
         projectName: DEFAULT_PROJECT_NAME,
         activeTool: "select",
+        viewMode: "3d",
         inspectorTab: "view",
         activeShape: "box",
         extrudeHeight: DEFAULT_EXTRUDE_HEIGHT,
@@ -275,7 +291,7 @@ export function builderReducer(
 
     case "paint-world-cell": {
       const { world } = state;
-      const kind = getBrushTileKind(world.brush);
+      const kind = action.kind ?? getBrushTileKind(world.brush);
       const cells = setWorldCell(
         world.cells,
         world.gridSize,
@@ -297,7 +313,9 @@ export function builderReducer(
       return {
         ...state,
         projectName: project.projectName,
-        activeTool: "select",
+        // Loading in 2D keeps the map view (and its painting tool); loading in
+        // 3D returns to the neutral Select tool.
+        activeTool: state.viewMode === "2d" ? "paint" : "select",
         inspectorTab: "view",
         activeShape: project.activeShape,
         extrudeHeight: project.extrudeHeight,

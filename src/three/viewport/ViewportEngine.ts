@@ -51,6 +51,12 @@ export interface ObjectTransformSnapshot {
   scale: SceneObject["scale"];
 }
 
+/** Camera position and orbit target, saved while the 3D stage is hidden. */
+export interface ViewportCameraPose {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+
 export interface ViewportCallbacks {
   /** Fired when a viewport click selects an object (or clears selection). */
   onSelect: (objectId: string | null) => void;
@@ -256,6 +262,23 @@ export class ViewportEngine {
       target.y + 0.55 * distance,
       target.z + 0.7 * distance,
     );
+    this.controls.update();
+  }
+
+  /** Snapshot the orbit camera so the host can restore it after a remount. */
+  getCameraPose(): ViewportCameraPose {
+    const { x, y, z } = this.camera.position;
+    const target = this.controls.target;
+    return {
+      position: [x, y, z],
+      target: [target.x, target.y, target.z],
+    };
+  }
+
+  /** Restore a snapshot taken with `getCameraPose`. */
+  setCameraPose(pose: ViewportCameraPose): void {
+    this.camera.position.set(...pose.position);
+    this.controls.target.set(...pose.target);
     this.controls.update();
   }
 

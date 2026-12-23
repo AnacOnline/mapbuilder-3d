@@ -38,6 +38,8 @@ export function WorldTab() {
   const summary = summarizeWorld(world.cells);
   const brush = getWorldBrushOption(world.brush);
   const painting = state.activeTool === "paint";
+  const is2D = state.viewMode === "2d";
+  const surfaceLabel = is2D ? "2D map" : "3D ground";
   const hasWorldContent =
     summary.tiles > 0 || world.characters.length > 0;
 
@@ -97,7 +99,7 @@ export function WorldTab() {
         {painting ? (
           <p className="world-active-note" role="status">
             <Paintbrush size={13} aria-hidden="true" />
-            Tiles tool active — click or drag on the ground.
+            Tiles tool active — click or drag on the {surfaceLabel}.
           </p>
         ) : (
           <Button
@@ -107,7 +109,7 @@ export function WorldTab() {
             iconLeft={<Paintbrush size={14} />}
             onClick={activatePainting}
           >
-            Paint on the 3D ground
+            Paint on the {surfaceLabel}
           </Button>
         )}
       </section>
@@ -188,7 +190,8 @@ export function WorldTab() {
 
       <p className="panel-hint">
         Tiles are stored as a compact grid in the project file and rendered by
-        Three.js through the dedicated world layer. Grid sizes:{" "}
+        both the 3D viewport and the 2D map. Use the 3D / 2D toggle at the top
+        of the view to paint from above; grid sizes are{" "}
         {WORLD_GRID_SIZES.join(", ")} cells per side.
       </p>
 
