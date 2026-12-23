@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 256" role="img" aria-labelledby="mbw-title">
+  <title id="mbw-title">Map Builder 3D — Procedural Terrain Studio</title>
+
+  <defs>
+    <linearGradient id="mbw-bg" x1="0" y1="0" x2="980" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#183B30"/>
+      <stop offset="1" stop-color="#0B1A16"/>
+    </linearGradient>
+    <linearGradient id="mbw-top" x1="60" y1="52" x2="196" y2="134" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#366E58"/>
+      <stop offset="1" stop-color="#1E4738"/>
+    </linearGradient>
+    <linearGradient id="mbw-left" x1="38" y1="100" x2="128" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E29C5A"/>
+      <stop offset="1" stop-color="#C67A3E"/>
+    </linearGradient>
+    <linearGradient id="mbw-right" x1="128" y1="150" x2="218" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B16B39"/>
+      <stop offset="1" stop-color="#935227"/>
+    </linearGradient>
+    <clipPath id="mbw-top-clip">
+      <path d="M128 38 L218 90 L128 142 L38 90 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Card -->
+  <rect width="980" height="256" rx="56" fill="url(#mbw-bg)"/>
+  <rect x="2" y="2" width="976" height="252" rx="54" fill="none" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="4"/>
+
+  <!-- Mark -->
+  <g transform="translate(36 34) scale(.734)">
+    <rect width="256" height="256" rx="76" fill="#10261F"/>
+    <circle cx="197" cy="62" r="14" fill="#F4AC62"/>
+
+    <path d="M38 90 L128 142 L128 200 L38 148 Z" fill="url(#mbw-left)"/>
+    <path d="M128 142 L218 90 L218 148 L128 200 Z" fill="url(#mbw-right)"/>
+    <path d="M38 124 L128 176" fill="none" stroke="#A96336" stroke-opacity=".4" stroke-width="3"/>
+    <path d="M128 172 L218 120" fill="none" stroke="#7E4420" stroke-opacity=".4" stroke-width="3"/>
+
+    <path d="M128 38 L218 90 L128 142 L38 90 Z" fill="url(#mbw-top)"/>
+    <path d="M38 90 L128 38 L218 90" fill="none" stroke="#84B9A0" stroke-opacity=".35" stroke-width="2.5" stroke-linejoin="round"/>
+
+    <g clip-path="url(#mbw-top-clip)">
+      <path d="M136 105 L163 70 L190 93 Z" fill="#57A387"/>
+      <path d="M163 70 L190 93 L163 105 Z" fill="#4B9178"/>
+      <path d="M163 70 L152 83 L160 88 L166 82 L174 88 L179 83 Z" fill="#F6F0E3"/>
+
+      <path d="M67 101 L111 56 L155 104 Z" fill="#79C2A3"/>
+      <path d="M67 101 L111 56 L117 104 Z" fill="#59A385"/>
+      <path d="M111 56 L129 77 L121 84 L111 76 L101 84 L91 76 Z" fill="#F7F1E5"/>
+
+      <path d="M127 103 C 134 113 118 122 127 139" fill="none" stroke="#7AD9D2" stroke-width="5.5" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- Wordmark -->
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <text x="264" y="124" font-size="72" font-weight="800" letter-spacing="1" fill="#F5F0E6">MAP BUILDER</text>
+    <rect x="812" y="65" width="112" height="64" rx="18" fill="#F4AC62"/>
+    <text x="868" y="113" text-anchor="middle" font-size="45" font-weight="800" letter-spacing=".5" fill="#10221D">3D</text>
+    <text x="266" y="172" font-size="21" font-weight="600" letter-spacing="4.6" fill="#9DBEAD">PROCEDURAL TERRAIN STUDIO</text>
+  </g>
+</svg>
