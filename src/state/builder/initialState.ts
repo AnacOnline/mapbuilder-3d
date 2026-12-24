@@ -1,5 +1,6 @@
 import { DEFAULT_TERRAIN_SETTINGS } from "../../terrain/settings";
 import { WORLD_DEFAULT_GRID_SIZE, createEmptyWorldCells } from "../../world";
+import { DEFAULT_LAYER_ID, createDefaultLayers } from "./layers";
 import type { BuilderState, WorldState } from "./types";
 
 const WIDE_SCREEN_QUERY = "(min-width: 961px)";
@@ -55,6 +56,9 @@ export function createInitialBuilderState(): BuilderState {
       error: null,
     },
     world: createEmptyWorldState(),
+    layers: createDefaultLayers(),
+    activeLayerId: DEFAULT_LAYER_ID,
+    selectedLayerId: null,
     objects: [],
     selectedId: null,
   };

@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -29,7 +30,11 @@ import {
   type SegmentedOption,
 } from "../../../components/ui/SegmentedControl";
 import { ToggleSwitch } from "../../../components/ui/ToggleSwitch";
-import { useBuilder, type TerrainStatus } from "../../../state/builder";
+import {
+  getVisibleObjects,
+  useBuilder,
+  type TerrainStatus,
+} from "../../../state/builder";
 import { buildExportScene, exportGlb, exportObjZip } from "../../../three/export";
 import {
   bytesToBlob,
@@ -105,7 +110,7 @@ function getMapUnavailableMessage(
  */
 export function ExportDialog({ onClose }: ExportDialogProps) {
   const { state } = useBuilder();
-  const { terrain, objects, projectName } = state;
+  const { terrain, objects, layers, projectName } = state;
 
   const [tab, setTab] = useState<ExportTab>("map");
   const [mapFormat, setMapFormat] = useState<Map2DFormat>("jpeg");
@@ -128,7 +133,13 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   const terrainData = terrain.enabled ? terrain.data : null;
   const hasTerrain = terrainData !== null;
   const includeTerrainLayer = hasTerrain && includeTerrain;
-  const visibleObjects = objects.filter((object) => object.visible).length;
+  // Layer visibility and per-element visibility both hide an object from
+  // exports; the export helpers only need the surviving list.
+  const exportableObjects = useMemo(
+    () => getVisibleObjects(objects, layers),
+    [objects, layers],
+  );
+  const visibleObjects = exportableObjects.length;
   const hiddenObjects = objects.length - visibleObjects;
 
   const modelReady = includeTerrainLayer || visibleObjects > 0;
@@ -150,7 +161,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     try {
       rendered = renderMap2D({
         terrain: terrainData,
-        objects,
+        objects: exportableObjects,
         resolution: MAP_PREVIEW_SIZE,
         includeObjects,
       });
@@ -162,7 +173,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     if (target.height !== rendered.height) target.height = rendered.height;
     const ctx = target.getContext("2d");
     if (ctx) ctx.drawImage(rendered, 0, 0);
-  }, [tab, terrainData, objects, includeObjects]);
+  }, [tab, terrainData, exportableObjects, includeObjects]);
 
   const changeTab = (next: ExportTab) => {
     if (busy !== null || next === tab) return;
@@ -199,7 +210,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     try {
       const blob = await exportMap2D({
         terrain: terrainData,
-        objects,
+        objects: exportableObjects,
         resolution: mapResolution,
         includeObjects,
         format: mapFormat,
@@ -231,7 +242,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     setBusy(modelFormat === "glb" ? "glb" : "obj");
 
     const exportScene = buildExportScene({
-      objects,
+      objects: exportableObjects,
       terrain: terrainData,
       includeTerrain: useTerrain,
     });

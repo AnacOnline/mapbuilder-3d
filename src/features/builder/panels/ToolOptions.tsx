@@ -9,6 +9,9 @@ import { NumberField } from "../../../components/ui/NumberField";
 import {
   createExtrusionObject,
   createPlacementObject,
+  findLayer,
+  getLayerDisplayName,
+  isObjectLocked,
   useBuilder,
 } from "../../../state/builder";
 import { sampleTerrainSupportY } from "../../../terrain";
@@ -40,8 +43,17 @@ export function ToolOptions() {
     SHAPE_OPTIONS[0];
   const selected =
     state.objects.find((object) => object.id === state.selectedId) ?? null;
+  const activeLayer = findLayer(state.layers, state.activeLayerId);
+  const placementBlocked = activeLayer?.locked === true;
+  const selectedLocked = selected ? isObjectLocked(selected, state.layers) : false;
+  const placementNotice = placementBlocked
+    ? `“${getLayerDisplayName(activeLayer)}” is locked. Unlock it or pick another layer to place objects.`
+    : activeLayer === undefined
+      ? "No layer is active; new objects land in Ungrouped."
+      : null;
 
   const placeAtCenter = () => {
+    if (placementBlocked) return;
     const kind = state.activeTool === "plane" ? "plane" : activeShape.id;
     const terrain = state.terrain;
     const baseY =
@@ -50,12 +62,18 @@ export function ToolOptions() {
         : 0;
     dispatch({
       type: "add-object",
-      object: createPlacementObject(kind, state.objects, { x: 0, z: 0 }, baseY),
+      object: createPlacementObject(
+        kind,
+        state.objects,
+        { x: 0, z: 0 },
+        baseY,
+        state.activeLayerId,
+      ),
     });
   };
 
   const extrudeSelection = () => {
-    if (!selected) return;
+    if (!selected || selectedLocked) return;
     dispatch({
       type: "add-object",
       object: createExtrusionObject(
@@ -108,15 +126,21 @@ export function ToolOptions() {
 
           <p className="tool-options__text">
             Click the ground to place a{" "}
-            <strong>{activeShape.label.toLowerCase()}</strong>, or add one at
-            the center.
+            <strong>{activeShape.label.toLowerCase()}</strong>
+            {placementBlocked ? "." : ", or add one at the center."}
           </p>
+          {placementNotice ? (
+            <p className="tool-options__status" role="status">
+              {placementNotice}
+            </p>
+          ) : null}
 
           <Button
             variant="primary"
             size="sm"
             className="tool-options__action"
             iconLeft={<Plus size={15} strokeWidth={2.4} />}
+            disabled={placementBlocked}
             onClick={placeAtCenter}
           >
             Add at center
@@ -127,14 +151,21 @@ export function ToolOptions() {
       {state.activeTool === "plane" ? (
         <>
           <p className="tool-options__text">
-            Click the ground to place a flat <strong>4 × 4 plane</strong>, or
-            add one at the center. Great as a footprint for extrusion.
+            Click the ground to place a flat <strong>4 × 4 plane</strong>
+            {placementBlocked ? "." : ", or add one at the center."} Great as a
+            footprint for extrusion.
           </p>
+          {placementNotice ? (
+            <p className="tool-options__status" role="status">
+              {placementNotice}
+            </p>
+          ) : null}
           <Button
             variant="primary"
             size="sm"
             className="tool-options__action"
             iconLeft={<SquareDashed size={15} strokeWidth={2.2} />}
+            disabled={placementBlocked}
             onClick={placeAtCenter}
           >
             Add plane at center
@@ -167,7 +198,7 @@ export function ToolOptions() {
               size="sm"
               className="tool-options__action"
               iconLeft={<ArrowUpFromLine size={15} strokeWidth={2.2} />}
-              disabled={!selected}
+              disabled={!selected || selectedLocked}
               onClick={extrudeSelection}
             >
               Extrude
@@ -175,12 +206,16 @@ export function ToolOptions() {
           </div>
 
           <p className="tool-options__status">
-            {selected ? (
+            {!selected ? (
+              "Select an object in the scene first."
+            ) : selectedLocked ? (
+              <>
+                <strong>{selected.name}</strong> is locked; unlock it to extrude.
+              </>
+            ) : (
               <>
                 Target: <strong>{selected.name}</strong>
               </>
-            ) : (
-              "Select an object in the scene first."
             )}
           </p>
         </>

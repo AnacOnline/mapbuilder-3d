@@ -1,13 +1,15 @@
 import {
   Box3,
+  Box3Helper,
   BoxHelper,
   Color,
+  Euler,
   Fog,
   MathUtils,
   Mesh,
+  Object3D,
   Scene,
   Vector3,
-  type Object3D,
   type PerspectiveCamera,
 } from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -16,7 +18,19 @@ import type {
   TransformControlsMode,
 } from "three/examples/jsm/controls/TransformControls.js";
 import type { TerrainData } from "../../terrain/types";
-import type { BuilderTool, SceneObject } from "../../state/builder";
+import {
+  MIN_LAYER_OBJECT_SCALE,
+  findLayer,
+  getLayerPivot,
+  getLayerTransformTargets,
+  isIdentityLayerTransform,
+  isObjectEffectivelyVisible,
+  isObjectLocked,
+  type BuilderTool,
+  type Layer,
+  type LayerTransformInput,
+  type SceneObject,
+} from "../../state/builder";
 import type { WorldCell, WorldMapData } from "../../world";
 import { createTransformGizmo } from "../interaction/createTransformGizmo";
 import {
@@ -29,6 +43,7 @@ import {
   createObjectMesh,
   type SceneObjectMesh,
 } from "../objects/createObjectMesh";
+import { applyObjectTransform } from "../objects/applyObjectTransform";
 import { updateObjectMesh } from "../objects/updateObjectMesh";
 import { disposeObject3D } from "../shared/disposeObject3D";
 import {
@@ -58,6 +73,13 @@ export interface ObjectTransformSnapshot {
   scale: SceneObject["scale"];
 }
 
+/** Live drag snapshot used to preview a layer transform on its meshes. */
+interface LayerDragState {
+  layerId: string;
+  startPivot: Vector3;
+  members: Array<{ mesh: SceneObjectMesh; object: SceneObject }>;
+}
+
 /** Camera position and orbit target, saved while the 3D stage is hidden. */
 export interface ViewportCameraPose {
   position: [number, number, number];
@@ -69,6 +91,8 @@ export interface ViewportCallbacks {
   onSelect: (objectId: string | null) => void;
   /** Fired once a gizmo drag ends, with the final transform. */
   onTransformCommit: (objectId: string, transform: ObjectTransformSnapshot) => void;
+  /** Fired once a layer pivot drag ends, with the bulk transform to apply. */
+  onLayerTransformCommit: (layerId: string, transform: LayerTransformInput) => void;
   /** Fired when the shape or plane tool clicks the ground. */
   onPlace: (point: GroundPoint) => void;
   /** Fired when the Tiles tool paints a grid cell (press, then each new cell). */
@@ -117,6 +141,15 @@ export class ViewportEngine {
   private readonly objectMeshes = new Map<string, SceneObjectMesh>();
   private readonly bounds = new Box3();
   private selectionBox: BoxHelper | null = null;
+  /** Hidden pivot that the gizmo drags when a whole layer is selected. */
+  private readonly layerPivot: Object3D;
+  private layerSelectionBox: Box3Helper | null = null;
+  private readonly layerBounds = new Box3();
+  private layerDrag: LayerDragState | null = null;
+  /** Latest state snapshot the engine mirrors (used for layer targets). */
+  private objects: readonly SceneObject[] = [];
+  private layers: readonly Layer[] = [];
+  private selectedLayerId: string | null = null;
   private terrain: TerrainSurface | null = null;
   private worldSurface: WorldSurface | null = null;
   private worldGridSize: number | null = null;
@@ -171,7 +204,21 @@ export class ViewportEngine {
       "dragging-changed",
       this.handleGizmoDraggingChanged,
     );
+    this.transformControls.addEventListener(
+      "mouseDown",
+      this.handleGizmoMouseDown,
+    );
+    this.transformControls.addEventListener(
+      "objectChange",
+      this.handleGizmoObjectChange,
+    );
     this.scene.add(this.transformHelper);
+
+    // Empty Object3D that carries the gizmo for a selected layer: it renders
+    // nothing itself and sits at the shared centroid of the layer members.
+    this.layerPivot = new Object3D();
+    this.layerPivot.name = "mapbuilder-layer-pivot";
+    this.scene.add(this.layerPivot);
 
     const canvas = this.renderer.domElement;
     canvas.addEventListener("pointerdown", this.handlePointerDown);
@@ -193,29 +240,46 @@ export class ViewportEngine {
      ------------------------------------------------------------------------ */
 
   /**
-   * Reconcile the Three.js meshes with the scene objects in React state.
-   * New objects are built, existing ones are patched in place and removed
-   * objects release their GPU resources.
+   * Reconcile the Three.js meshes with the scene objects and layers in React
+   * state. New objects are built, existing ones are patched in place and
+   * removed objects release their GPU resources. Layer visibility and locks
+   * fold into each mesh here so picking and the gizmo keep asking plain
+   * `mesh.visible` / `userData.locked` questions.
    */
   syncScene(
     objects: readonly SceneObject[],
+    layers: readonly Layer[],
     selectedId: string | null,
+    selectedLayerId: string | null,
   ): void {
+    this.objects = objects;
+    this.layers = layers;
+    this.selectedLayerId = selectedLayerId;
+
     const activeIds = new Set<string>();
 
     for (const object of objects) {
       activeIds.add(object.id);
+      const effectiveVisible = isObjectEffectivelyVisible(object, layers);
+      const locked = isObjectLocked(object, layers);
       let mesh = this.objectMeshes.get(object.id);
 
       if (!mesh) {
         mesh = createObjectMesh(object, this.wireframeEnabled);
+        mesh.visible = effectiveVisible;
+        mesh.userData.locked = locked;
         this.objectMeshes.set(object.id, mesh);
         this.scene.add(mesh);
       } else {
         const isDraggedObject =
-          this.transformControls.dragging &&
-          this.transformControls.object === mesh;
+          (this.transformControls.dragging &&
+            this.transformControls.object === mesh) ||
+          Boolean(
+            this.layerDrag?.members.some((member) => member.mesh === mesh),
+          );
         updateObjectMesh(mesh, object, this.wireframeEnabled, isDraggedObject);
+        mesh.visible = effectiveVisible;
+        mesh.userData.locked = locked;
       }
     }
 
@@ -232,6 +296,7 @@ export class ViewportEngine {
 
     this.selectedId = selectedId;
     this.refreshSelectionBox();
+    this.updateLayerSelectionBox();
     this.updateTransformControls();
   }
 
@@ -437,16 +502,26 @@ export class ViewportEngine {
       "dragging-changed",
       this.handleGizmoDraggingChanged,
     );
+    this.transformControls.removeEventListener(
+      "mouseDown",
+      this.handleGizmoMouseDown,
+    );
+    this.transformControls.removeEventListener(
+      "objectChange",
+      this.handleGizmoObjectChange,
+    );
     this.transformControls.detach();
     this.transformControls.dispose();
     this.controls.dispose();
 
     this.disposeSelectionBox();
+    this.disposeLayerSelectionBox();
     this.disposeTerrain();
     this.disposeWorld();
     this.disposeCharacters();
     this.worldGridSize = null;
     this.endPaintStroke();
+    this.layerDrag = null;
 
     for (const mesh of this.objectMeshes.values()) {
       this.scene.remove(mesh);
@@ -454,7 +529,12 @@ export class ViewportEngine {
     }
     this.objectMeshes.clear();
 
-    this.scene.remove(this.lighting.root, this.stage.root, this.transformHelper);
+    this.scene.remove(
+      this.lighting.root,
+      this.stage.root,
+      this.transformHelper,
+      this.layerPivot,
+    );
     this.stage.dispose();
     this.lighting.dispose();
     this.scene.clear();
@@ -475,9 +555,23 @@ export class ViewportEngine {
     // OrbitControls and the gizmo both use left-drag; only one may listen.
     this.controls.enabled = !dragging;
 
-    if (!dragging) {
-      this.commitTransformFromGizmo();
+    if (dragging) {
+      // Runs before any pointer movement, so the layer centroid is still
+      // the pre-drag pivot recorded here.
+      this.beginLayerDrag();
+      return;
     }
+
+    this.commitTransformFromGizmo();
+  };
+
+  private readonly handleGizmoMouseDown = (): void => {
+    // Fallback for the same capture point; a no-op once dragging has begun.
+    this.beginLayerDrag();
+  };
+
+  private readonly handleGizmoObjectChange = (): void => {
+    if (this.layerDrag) this.previewLayerDrag();
   };
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
@@ -597,16 +691,161 @@ export class ViewportEngine {
     }
 
     // Select, the gizmo tools and extrude all pick objects; clicks on empty
-    // space (or the sky) clear the current selection.
+    // space (or the sky) clear the current selection. Locked meshes are not
+    // pickable so a locked layer cannot be grabbed by accident.
     const visibleMeshes = Array.from(this.objectMeshes.values()).filter(
-      (mesh) => mesh.visible,
+      (mesh) => mesh.visible && mesh.userData.locked !== true,
     );
     const objectId = pickObjectId(this.camera, canvas, visibleMeshes, event);
     this.callbacks.onSelect(objectId);
   }
 
+  /* ------------------------------------------------------------------------
+     Layer gizmo: live preview and commit
+     ------------------------------------------------------------------------ */
+
+  private beginLayerDrag(): void {
+    if (this.layerDrag) return;
+    const layerId = this.selectedLayerId;
+    if (!layerId || this.transformControls.object !== this.layerPivot) return;
+
+    const targets = getLayerTransformTargets(this.objects, this.layers, layerId);
+    const centroid = getLayerPivot(targets);
+    if (!centroid) return;
+
+    const members: LayerDragState["members"] = [];
+    for (const object of targets) {
+      const mesh = this.objectMeshes.get(object.id);
+      if (mesh) members.push({ mesh, object });
+    }
+    if (members.length === 0) return;
+
+    this.layerPivot.position.set(centroid.x, centroid.y, centroid.z);
+    this.layerPivot.rotation.set(0, 0, 0);
+    this.layerPivot.scale.set(1, 1, 1);
+    this.layerDrag = {
+      layerId,
+      startPivot: new Vector3(centroid.x, centroid.y, centroid.z),
+      members,
+    };
+  }
+
+  /**
+   * Mirror the pivot's current pose onto every eligible member while the
+   * gizmo is being dragged. Uses the exact same maths as `applyLayerTransform`
+   * in the reducer so the commit lands without a visual jump.
+   */
+  private previewLayerDrag(): void {
+    const drag = this.layerDrag;
+    if (!drag) return;
+
+    const pivot = this.layerPivot;
+    const offset = pivot.position.clone().sub(drag.startPivot);
+    const rotation = pivot.quaternion.clone();
+    const euler = new Euler().setFromQuaternion(rotation, "XYZ");
+    const rotationX = MathUtils.radToDeg(euler.x);
+    const rotationY = MathUtils.radToDeg(euler.y);
+    const rotationZ = MathUtils.radToDeg(euler.z);
+    const scaleX = Math.max(MIN_LAYER_OBJECT_SCALE, Math.abs(pivot.scale.x));
+    const scaleY = Math.max(MIN_LAYER_OBJECT_SCALE, Math.abs(pivot.scale.y));
+    const scaleZ = Math.max(MIN_LAYER_OBJECT_SCALE, Math.abs(pivot.scale.z));
+    const local = new Vector3();
+
+    for (const { mesh, object } of drag.members) {
+      local
+        .set(
+          (object.position.x - drag.startPivot.x) * scaleX,
+          (object.position.y - drag.startPivot.y) * scaleY,
+          (object.position.z - drag.startPivot.z) * scaleZ,
+        )
+        .applyQuaternion(rotation);
+
+      mesh.position.set(
+        drag.startPivot.x + offset.x + local.x,
+        drag.startPivot.y + offset.y + local.y,
+        drag.startPivot.z + offset.z + local.z,
+      );
+      mesh.rotation.set(
+        MathUtils.degToRad(object.rotation.x + rotationX),
+        MathUtils.degToRad(object.rotation.y + rotationY),
+        MathUtils.degToRad(object.rotation.z + rotationZ),
+      );
+      mesh.scale.set(
+        Math.max(MIN_LAYER_OBJECT_SCALE, object.scale.x * scaleX),
+        Math.max(MIN_LAYER_OBJECT_SCALE, object.scale.y * scaleY),
+        Math.max(MIN_LAYER_OBJECT_SCALE, object.scale.z * scaleZ),
+      );
+    }
+  }
+
+  private restoreLayerPreview(drag: LayerDragState): void {
+    for (const { mesh, object } of drag.members) {
+      applyObjectTransform(mesh, object);
+    }
+  }
+
+  private commitLayerTransformFromGizmo(): void {
+    const layerId = this.selectedLayerId;
+    const drag = this.layerDrag;
+    this.layerDrag = null;
+
+    const pivot = this.layerPivot;
+    let startPivot = drag?.startPivot ?? null;
+    if (!startPivot && layerId) {
+      const centroid = getLayerPivot(
+        getLayerTransformTargets(this.objects, this.layers, layerId),
+      );
+      if (centroid) startPivot = new Vector3(centroid.x, centroid.y, centroid.z);
+    }
+
+    if (!layerId || !startPivot) {
+      pivot.rotation.set(0, 0, 0);
+      pivot.scale.set(1, 1, 1);
+      return;
+    }
+
+    const translation = {
+      x: round(pivot.position.x - startPivot.x),
+      y: round(pivot.position.y - startPivot.y),
+      z: round(pivot.position.z - startPivot.z),
+    };
+    const euler = new Euler().setFromQuaternion(pivot.quaternion, "XYZ");
+    const rotation = {
+      x: round(MathUtils.radToDeg(euler.x), 2),
+      y: round(MathUtils.radToDeg(euler.y), 2),
+      z: round(MathUtils.radToDeg(euler.z), 2),
+    };
+    const scale = {
+      x: round(Math.max(MIN_LAYER_OBJECT_SCALE, Math.abs(pivot.scale.x))),
+      y: round(Math.max(MIN_LAYER_OBJECT_SCALE, Math.abs(pivot.scale.y))),
+      z: round(Math.max(MIN_LAYER_OBJECT_SCALE, Math.abs(pivot.scale.z))),
+    };
+
+    if (isIdentityLayerTransform({ translation, rotation, scale })) {
+      // A click on a handle without dragging: restore the preview and reset
+      // the pivot onto the centroid.
+      if (drag) this.restoreLayerPreview(drag);
+      pivot.position.copy(startPivot);
+      pivot.rotation.set(0, 0, 0);
+      pivot.scale.set(1, 1, 1);
+      return;
+    }
+
+    // The React reducer applies the same maths and records one undo step;
+    // leave the preview pose on the meshes until the synced state arrives.
+    this.callbacks.onLayerTransformCommit(layerId, {
+      translation,
+      rotation,
+      scale,
+    });
+  }
+
   private commitTransformFromGizmo(): void {
     const object = this.transformControls.object;
+    if (object === this.layerPivot) {
+      this.commitLayerTransformFromGizmo();
+      return;
+    }
     if (!(object instanceof Mesh)) return;
 
     const objectId = object.userData.objectId;
@@ -646,19 +885,26 @@ export class ViewportEngine {
   }
 
   private updateTransformControls(): void {
-    const mode = GIZMO_MODES[this.activeTool];
-    const mesh = this.selectedId
-      ? this.objectMeshes.get(this.selectedId)
-      : undefined;
-    const target =
-      this.exploreCharacterId === null && mode && mesh && mesh.visible
-        ? mesh
-        : null;
+    // Never fight a gesture in progress (a state sync may land mid-drag).
+    if (this.transformControls.dragging) return;
 
-    if (!mode || !target) {
-      if (this.transformControls.object) {
-        this.transformControls.detach();
-      }
+    const mode = GIZMO_MODES[this.activeTool];
+    if (!mode || this.exploreCharacterId !== null) {
+      this.detachTransformControls();
+      return;
+    }
+
+    let target: Object3D | null = null;
+
+    if (this.selectedLayerId !== null) {
+      target = this.attachLayerPivot(this.selectedLayerId);
+    } else if (this.selectedId !== null) {
+      const mesh = this.objectMeshes.get(this.selectedId);
+      if (mesh && mesh.visible && mesh.userData.locked !== true) target = mesh;
+    }
+
+    if (!target) {
+      this.detachTransformControls();
       return;
     }
 
@@ -666,6 +912,28 @@ export class ViewportEngine {
       this.transformControls.attach(target);
     }
     this.transformControls.setMode(mode);
+  }
+
+  /** Place the hidden pivot on the layer centroid and return it when usable. */
+  private attachLayerPivot(layerId: string): Object3D | null {
+    const layer = findLayer(this.layers, layerId);
+    if (!layer || layer.locked || !layer.visible) return null;
+
+    const targets = getLayerTransformTargets(this.objects, this.layers, layerId);
+    const centroid = getLayerPivot(targets);
+    if (!centroid) return null;
+
+    this.layerPivot.position.set(centroid.x, centroid.y, centroid.z);
+    this.layerPivot.rotation.set(0, 0, 0);
+    this.layerPivot.scale.set(1, 1, 1);
+    this.layerPivot.updateMatrixWorld(true);
+    return this.layerPivot;
+  }
+
+  private detachTransformControls(): void {
+    if (this.transformControls.object) {
+      this.transformControls.detach();
+    }
   }
 
   private refreshSelectionBox(): void {
@@ -696,6 +964,54 @@ export class ViewportEngine {
     this.scene.remove(this.selectionBox);
     disposeObject3D(this.selectionBox);
     this.selectionBox = null;
+  }
+
+  /**
+   * Outline the bounds of every eligible member while a layer is selected,
+   * so a bulk selection reads clearly in the viewport.
+   */
+  private updateLayerSelectionBox(): void {
+    const targets = this.selectedLayerId
+      ? getLayerTransformTargets(this.objects, this.layers, this.selectedLayerId)
+      : [];
+
+    this.layerBounds.makeEmpty();
+    for (const object of targets) {
+      const mesh = this.objectMeshes.get(object.id);
+      if (mesh && mesh.visible) this.layerBounds.expandByObject(mesh);
+    }
+
+    if (this.layerBounds.isEmpty()) {
+      if (this.layerSelectionBox) this.layerSelectionBox.visible = false;
+      return;
+    }
+
+    if (!this.layerSelectionBox) {
+      const helper = new Box3Helper(this.layerBounds, VIEWPORT_THEME.selection);
+      const material = Array.isArray(helper.material)
+        ? helper.material[0]
+        : helper.material;
+      material.depthTest = false;
+      material.transparent = true;
+      material.opacity = 0.9;
+      helper.renderOrder = 5;
+      helper.userData.isHelper = true;
+      this.layerSelectionBox = helper;
+      this.scene.add(helper);
+    }
+    this.layerSelectionBox.visible = true;
+  }
+
+  private disposeLayerSelectionBox(): void {
+    if (!this.layerSelectionBox) return;
+
+    this.scene.remove(this.layerSelectionBox);
+    this.layerSelectionBox.geometry.dispose();
+    const material = Array.isArray(this.layerSelectionBox.material)
+      ? this.layerSelectionBox.material[0]
+      : this.layerSelectionBox.material;
+    material?.dispose();
+    this.layerSelectionBox = null;
   }
 
   private disposeTerrain(): void {
@@ -786,6 +1102,8 @@ export class ViewportEngine {
     this.controls.update();
     // Keep the selection outline glued to the mesh during gizmo drags.
     this.selectionBox?.update();
+    // Layer bounds follow live preview meshes while the layer pivot is dragged.
+    if (this.selectedLayerId !== null) this.updateLayerSelectionBox();
     this.renderer.render(this.scene, this.camera);
   }
 

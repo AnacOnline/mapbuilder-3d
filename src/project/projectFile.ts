@@ -4,6 +4,7 @@ import {
   MAX_PROJECT_NAME_LENGTH,
   type BuilderState,
   type CharacterStyle,
+  type Layer,
   type ObjectColor,
   type PrimitiveShape,
   type ProjectData,
@@ -16,6 +17,12 @@ import {
   type WorldFacing,
   type WorldGridSize,
 } from "../state/builder";
+import {
+  DEFAULT_LAYER_ID,
+  MAX_LAYERS,
+  createDefaultLayer,
+  normalizeLayerName,
+} from "../state/builder/layers";
 import {
   isTerrainPresetId,
   normalizeTerrainSettings,
@@ -40,8 +47,11 @@ import {
 } from "../world";
 
 export const PROJECT_FILE_FORMAT = "map-builder-3d";
-/** v2 adds the tile world and characters; v1 files still open cleanly. */
-export const PROJECT_FILE_VERSION = 2 as const;
+/**
+ * v2 added the tile world and characters; v3 adds layers, per-element locks
+ * and embedded session history. v1 and v2 files still open cleanly.
+ */
+export const PROJECT_FILE_VERSION = 3 as const;
 export const PROJECT_FILE_EXTENSION = ".mapbuilder.json";
 
 /** Guard rails so a malformed file cannot flood the scene with entries. */
@@ -162,6 +172,7 @@ export function createProjectFile(state: BuilderState): ProjectFile {
       })),
       activeCharacterId: state.world.activeCharacterId,
     },
+    layers: state.layers.map((layer) => ({ ...layer })),
     objects: state.objects.map((object) => ({
       ...object,
       position: { ...object.position },
@@ -180,10 +191,19 @@ export function getProjectFileName(projectName: string): string {
   return `${toFileSlug(projectName, "untitled-terrain")}${PROJECT_FILE_EXTENSION}`;
 }
 
+interface ObjectLayerContext {
+  /** v3+ files store layer membership and the per-element lock. */
+  hasLayerFields: boolean;
+  layerIds: ReadonlySet<string>;
+  /** v1/v2 files had no layers; their objects join the default layer. */
+  defaultLayerId: string | null;
+}
+
 function parseProjectObject(
   raw: unknown,
   position: number,
   ids: Set<string>,
+  layerContext: ObjectLayerContext,
 ): SceneObject {
   const label = `Object ${position}`;
   if (!isRecord(raw)) {
@@ -196,6 +216,31 @@ function parseProjectObject(
   }
   if (!includes(OBJECT_COLORS, color)) {
     throw new ProjectFileError(`${label} has an unknown colour.`);
+  }
+
+  let layerId: string | null;
+  let locked = false;
+  if (layerContext.hasLayerFields) {
+    if (raw.layerId === undefined || raw.layerId === null) {
+      layerId = null;
+    } else if (typeof raw.layerId !== "string") {
+      throw new ProjectFileError(`${label} has an invalid layer reference.`);
+    } else if (!layerContext.layerIds.has(raw.layerId)) {
+      throw new ProjectFileError(
+        `${label} refers to a layer that is not in this project.`,
+      );
+    } else {
+      layerId = raw.layerId;
+    }
+
+    if (raw.locked !== undefined) {
+      if (typeof raw.locked !== "boolean") {
+        throw new ProjectFileError(`${label} lock must be true or false.`);
+      }
+      locked = raw.locked;
+    }
+  } else {
+    layerId = layerContext.defaultLayerId;
   }
 
   let id: string;
@@ -234,6 +279,8 @@ function parseProjectObject(
     name,
     kind: kind as SceneObjectKind,
     color: color as ObjectColor,
+    layerId,
+    locked,
     position: {
       x: clamp(rawPosition.x, -1000, 1000),
       y: clamp(rawPosition.y, -1000, 1000),
@@ -290,6 +337,69 @@ function createLegacyWorld(): ProjectWorldData {
     characters: [],
     activeCharacterId: null,
   };
+}
+
+/**
+ * v1/v2 files had no layers: their objects join one default layer. v3 files
+ * carry the full ordered layer list.
+ */
+function parseProjectLayers(raw: unknown, legacy: boolean): Layer[] {
+  if (legacy) return [createDefaultLayer()];
+
+  if (!Array.isArray(raw)) {
+    throw new ProjectFileError(
+      "The layer list in this project is missing or damaged.",
+    );
+  }
+  if (raw.length > MAX_LAYERS) {
+    throw new ProjectFileError(
+      `This project contains more than ${MAX_LAYERS} layers, which is too many to open here.`,
+    );
+  }
+
+  const ids = new Set<string>();
+  return raw.map((entry, index) => {
+    const label = `Layer ${index + 1}`;
+    if (!isRecord(entry)) {
+      throw new ProjectFileError(`${label} is not valid.`);
+    }
+    if (
+      typeof entry.id !== "string" ||
+      entry.id.trim().length === 0 ||
+      entry.id.length > 128
+    ) {
+      throw new ProjectFileError(`${label} has an invalid id.`);
+    }
+    if (ids.has(entry.id)) {
+      throw new ProjectFileError(
+        `${label} repeats a layer id that is already used in this project.`,
+      );
+    }
+    ids.add(entry.id);
+
+    if (entry.name !== undefined && typeof entry.name !== "string") {
+      throw new ProjectFileError(`${label} name must be text.`);
+    }
+    if (typeof entry.visible !== "boolean") {
+      throw new ProjectFileError(
+        `${label} visibility must be true or false.`,
+      );
+    }
+    if (typeof entry.locked !== "boolean") {
+      throw new ProjectFileError(`${label} lock must be true or false.`);
+    }
+
+    const name =
+      typeof entry.name === "string"
+        ? normalizeLayerName(entry.name.trim())
+        : "";
+    return {
+      id: entry.id,
+      name: name.length > 0 ? name : `Layer ${index + 1}`,
+      visible: entry.visible,
+      locked: entry.locked,
+    };
+  });
 }
 
 function parseProjectCharacter(
@@ -450,10 +560,15 @@ export function parseProjectFile(text: string): ProjectFile {
       "This project was saved with a newer version of Map Builder 3D. Update the app, then try again.",
     );
   }
-  if (raw.version !== 1 && raw.version !== PROJECT_FILE_VERSION) {
+  if (
+    raw.version !== 1 &&
+    raw.version !== 2 &&
+    raw.version !== PROJECT_FILE_VERSION
+  ) {
     throw new ProjectFileError("This project file version is not supported.");
   }
-  const legacyVersion = raw.version === 1;
+  const legacyWorld = raw.version === 1;
+  const legacyLayers = raw.version !== PROJECT_FILE_VERSION;
 
   if (raw.projectName !== undefined && typeof raw.projectName !== "string") {
     throw new ProjectFileError("The project name in this file is not valid.");
@@ -486,9 +601,18 @@ export function parseProjectFile(text: string): ProjectFile {
     );
   }
 
+  const layers = parseProjectLayers(raw.layers, legacyLayers);
+  const layerContext: ObjectLayerContext = {
+    hasLayerFields: !legacyLayers,
+    layerIds: new Set(layers.map((layer) => layer.id)),
+    defaultLayerId: legacyLayers
+      ? (layers[0]?.id ?? DEFAULT_LAYER_ID)
+      : null,
+  };
+
   const ids = new Set<string>();
   const objects = raw.objects.map((entry, index) =>
-    parseProjectObject(entry, index + 1, ids),
+    parseProjectObject(entry, index + 1, ids, layerContext),
   );
 
   return {
@@ -502,7 +626,8 @@ export function parseProjectFile(text: string): ProjectFile {
         ? extrudeHeight
         : DEFAULT_EXTRUDE_HEIGHT,
     terrain: parseProjectTerrain(raw.terrain),
-    world: legacyVersion ? createLegacyWorld() : parseProjectWorld(raw.world),
+    world: legacyWorld ? createLegacyWorld() : parseProjectWorld(raw.world),
+    layers,
     objects,
   };
 }

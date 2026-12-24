@@ -2,6 +2,7 @@ import {
   Box,
   ChevronRight,
   Keyboard,
+  Layers,
   LayoutGrid,
   Mountain,
   SlidersHorizontal,
@@ -62,7 +63,11 @@ export function InspectorPanel() {
 
       <div className="panel-tabs" role="tablist" aria-label="Properties tabs">
         {INSPECTOR_TABS.map((tab) => {
-          const Icon = tab.icon;
+          // The Object tab doubles as the Layer inspector while a layer is
+          // selected as a group, so reflect that in its label and icon.
+          const showsLayer = tab.id === "object" && state.selectedLayerId !== null;
+          const label = showsLayer ? "Layer" : tab.label;
+          const Icon = showsLayer ? Layers : tab.icon;
           const selected = state.inspectorTab === tab.id;
 
           return (
@@ -79,7 +84,7 @@ export function InspectorPanel() {
               }
             >
               <Icon size={14} strokeWidth={2.1} aria-hidden="true" />
-              {tab.label}
+              {label}
             </button>
           );
         })}

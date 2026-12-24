@@ -23,9 +23,22 @@ import {
   MAX_PROJECT_NAME_LENGTH,
   createEmptyWorldState,
 } from "./initialState";
+import {
+  DEFAULT_LAYER_ID,
+  MAX_LAYERS,
+  applyLayerTransform,
+  createDefaultLayers,
+  findLayer,
+  isLayerLocked,
+  isObjectLocked,
+  normalizeLayerName,
+} from "./layers";
 import type {
   BuilderAction,
   BuilderState,
+  Layer,
+  SceneObject,
+  SceneObjectPatch,
   WorldCharacter,
   WorldState,
 } from "./types";
@@ -59,6 +72,81 @@ function settleWorld(
 /** Stop an Explore run, keeping the rest of the world slice untouched. */
 function stopExploring(world: WorldState): WorldState {
   return world.explore ? { ...world, explore: null } : world;
+}
+
+/** True when applying `changes` would alter any field of `object`. */
+function patchChangesObject(
+  object: SceneObject,
+  changes: SceneObjectPatch,
+): boolean {
+  if (changes.visible !== undefined && changes.visible !== object.visible) {
+    return true;
+  }
+  if (changes.color !== undefined && changes.color !== object.color) {
+    return true;
+  }
+
+  for (const key of ["position", "rotation", "scale"] as const) {
+    const next = changes[key];
+    if (!next) continue;
+    const current = object[key];
+    if (
+      (next.x !== undefined && next.x !== current.x) ||
+      (next.y !== undefined && next.y !== current.y) ||
+      (next.z !== undefined && next.z !== current.z)
+    ) {
+      return true;
+    }
+  }
+
+  const size = changes.size;
+  if (size) {
+    if (
+      size.width !== object.size.width ||
+      size.height !== object.size.height ||
+      size.depth !== object.size.depth
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Normalise layers and object membership loaded from a project file. Keeps
+ * the reducer safe even if a caller bypasses the parser.
+ */
+function settleLoadedScene(
+  layers: readonly Layer[],
+  objects: readonly SceneObject[],
+): { layers: Layer[]; objects: SceneObject[] } {
+  const seen = new Set<string>();
+  const nextLayers: Layer[] = [];
+
+  for (const layer of layers) {
+    if (typeof layer.id !== "string" || layer.id.length === 0) continue;
+    if (seen.has(layer.id)) continue;
+    if (nextLayers.length >= MAX_LAYERS) break;
+    seen.add(layer.id);
+    nextLayers.push({
+      id: layer.id,
+      name: normalizeLayerName(
+        typeof layer.name === "string" ? layer.name : "",
+      ),
+      visible: layer.visible !== false,
+      locked: layer.locked === true,
+    });
+  }
+
+  const nextObjects = objects.map((object) => ({
+    ...object,
+    layerId:
+      object.layerId && seen.has(object.layerId) ? object.layerId : null,
+    locked: object.locked === true,
+  }));
+
+  return { layers: nextLayers, objects: nextObjects };
 }
 
 /** Pure reducer — every workspace change goes through one of these actions. */
@@ -122,6 +210,9 @@ export function builderReducer(
           error: null,
         },
         world: createEmptyWorldState(),
+        layers: createDefaultLayers(),
+        activeLayerId: DEFAULT_LAYER_ID,
+        selectedLayerId: null,
         objects: [],
         selectedId: null,
       };
@@ -531,6 +622,7 @@ export function builderReducer(
       // files, so the worker rebuilds it from the saved settings; keeping the
       // previous field visible avoids an empty frame while that runs.
       const cells = parseWorldRows(project.world.rows, project.world.gridSize);
+      const scene = settleLoadedScene(project.layers, project.objects);
       return {
         ...state,
         projectName: project.projectName,
@@ -558,36 +650,111 @@ export function builderReducer(
           explore: null,
           focusToken: state.world.focusToken + 1,
         }),
-        objects: project.objects,
+        layers: scene.layers,
+        activeLayerId: scene.layers[0]?.id ?? null,
+        selectedLayerId: null,
+        objects: scene.objects,
         selectedId: null,
       };
     }
 
-    case "add-object":
+    case "add-object": {
+      // The caller resolves which layer receives the object: fresh placements
+      // pass the active layer, duplicates and extrusions keep their source
+      // layer, and null means ungrouped. A locked or missing target is refused.
+      const target = findLayer(state.layers, action.object.layerId);
+      if (target?.locked) return state;
+      if (action.object.layerId !== null && !target) return state;
+
+      const layers =
+        target && !target.visible
+          ? state.layers.map((layer) =>
+              layer.id === target.id ? { ...layer, visible: true } : layer,
+            )
+          : state.layers;
+      const object: SceneObject = {
+        ...action.object,
+        layerId: target?.id ?? null,
+        locked: false,
+      };
+
       return {
         ...state,
-        objects: [...state.objects, action.object],
-        selectedId: action.object.id,
+        layers,
+        objects: [...state.objects, object],
+        selectedId: object.id,
+        selectedLayerId: null,
         inspectorTab: "object",
       };
+    }
 
-    case "select-object":
+    case "select-object": {
+      const object = action.id
+        ? (state.objects.find((candidate) => candidate.id === action.id) ??
+          null)
+        : null;
+      if (!object) {
+        if (state.selectedId === null && state.selectedLayerId === null) {
+          return state;
+        }
+        return { ...state, selectedId: null, selectedLayerId: null };
+      }
+
+      const objectLayer = findLayer(state.layers, object.layerId);
       return {
         ...state,
-        selectedId: action.id,
+        selectedId: object.id,
+        selectedLayerId: null,
+        activeLayerId: objectLayer ? objectLayer.id : state.activeLayerId,
         // Selecting something should surface its properties right away.
-        inspectorTab: action.id ? "object" : state.inspectorTab,
+        inspectorTab: "object",
       };
+    }
 
-    case "remove-object":
+    case "select-layer": {
+      if (action.id === null) {
+        if (state.selectedLayerId === null) return state;
+        return { ...state, selectedLayerId: null };
+      }
+      const layer = findLayer(state.layers, action.id);
+      if (!layer) return state;
+      if (
+        state.selectedLayerId === layer.id &&
+        state.selectedId === null &&
+        state.activeLayerId === layer.id &&
+        state.inspectorTab === "object"
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        selectedLayerId: layer.id,
+        selectedId: null,
+        activeLayerId: layer.id,
+        inspectorTab: "object",
+      };
+    }
+
+    case "remove-object": {
+      const object = state.objects.find(
+        (candidate) => candidate.id === action.id,
+      );
+      if (!object || isObjectLocked(object, state.layers)) return state;
       return {
         ...state,
         objects: state.objects.filter((object) => object.id !== action.id),
         selectedId:
           state.selectedId === action.id ? null : state.selectedId,
       };
+    }
 
-    case "update-object":
+    case "update-object": {
+      const existing = state.objects.find(
+        (object) => object.id === action.id,
+      );
+      if (!existing || isObjectLocked(existing, state.layers)) return state;
+      if (!patchChangesObject(existing, action.changes)) return state;
+
       return {
         ...state,
         objects: state.objects.map((object) =>
@@ -596,8 +763,13 @@ export function builderReducer(
             : object,
         ),
       };
+    }
 
-    case "toggle-object-visibility":
+    case "toggle-object-visibility": {
+      const existing = state.objects.find(
+        (object) => object.id === action.id,
+      );
+      if (!existing) return state;
       return {
         ...state,
         objects: state.objects.map((object) =>
@@ -606,6 +778,160 @@ export function builderReducer(
             : object,
         ),
       };
+    }
+
+    case "set-object-locked": {
+      const existing = state.objects.find(
+        (object) => object.id === action.id,
+      );
+      if (!existing || existing.locked === action.locked) return state;
+      return {
+        ...state,
+        objects: state.objects.map((object) =>
+          object.id === action.id
+            ? { ...object, locked: action.locked }
+            : object,
+        ),
+      };
+    }
+
+    case "move-object-to-layer": {
+      const existing = state.objects.find(
+        (object) => object.id === action.id,
+      );
+      if (!existing) return state;
+
+      const target =
+        action.layerId === null
+          ? null
+          : findLayer(state.layers, action.layerId);
+      if (action.layerId !== null && !target) return state;
+
+      const nextLayerId = target?.id ?? null;
+      if (existing.layerId === nextLayerId) return state;
+      // Membership changes respect the element lock and both layers' locks.
+      if (existing.locked) return state;
+      if (
+        isLayerLocked(state.layers, existing.layerId) ||
+        (target?.locked ?? false)
+      ) {
+        return state;
+      }
+
+      return {
+        ...state,
+        objects: state.objects.map((object) =>
+          object.id === action.id
+            ? { ...object, layerId: nextLayerId }
+            : object,
+        ),
+      };
+    }
+
+    case "add-layer": {
+      const { layer } = action;
+      if (state.layers.length >= MAX_LAYERS) return state;
+      if (
+        typeof layer.id !== "string" ||
+        layer.id.length === 0 ||
+        state.layers.some((candidate) => candidate.id === layer.id)
+      ) {
+        return state;
+      }
+
+      const next: Layer = {
+        id: layer.id,
+        name: normalizeLayerName(layer.name),
+        visible: layer.visible !== false,
+        locked: layer.locked === true,
+      };
+      return {
+        ...state,
+        layers: [...state.layers, next],
+        activeLayerId: next.id,
+        selectedLayerId: next.id,
+        selectedId: null,
+        inspectorTab: "object",
+      };
+    }
+
+    case "rename-layer": {
+      const layer = findLayer(state.layers, action.id);
+      if (!layer) return state;
+      const name = normalizeLayerName(action.name);
+      if (name === layer.name) return state;
+      return {
+        ...state,
+        layers: state.layers.map((candidate) =>
+          candidate.id === action.id ? { ...candidate, name } : candidate,
+        ),
+      };
+    }
+
+    case "set-layer-visibility": {
+      const layer = findLayer(state.layers, action.id);
+      if (!layer || layer.visible === action.visible) return state;
+      return {
+        ...state,
+        layers: state.layers.map((candidate) =>
+          candidate.id === action.id
+            ? { ...candidate, visible: action.visible }
+            : candidate,
+        ),
+      };
+    }
+
+    case "set-layer-locked": {
+      const layer = findLayer(state.layers, action.id);
+      if (!layer || layer.locked === action.locked) return state;
+      return {
+        ...state,
+        layers: state.layers.map((candidate) =>
+          candidate.id === action.id
+            ? { ...candidate, locked: action.locked }
+            : candidate,
+        ),
+      };
+    }
+
+    case "remove-layer": {
+      const layer = findLayer(state.layers, action.id);
+      // A locked layer protects its membership until it is unlocked.
+      if (!layer || layer.locked) return state;
+
+      const layers = state.layers.filter(
+        (candidate) => candidate.id !== action.id,
+      );
+      return {
+        ...state,
+        layers,
+        // Members survive as ungrouped objects rather than being deleted.
+        objects: state.objects.map((object) =>
+          object.layerId === action.id ? { ...object, layerId: null } : object,
+        ),
+        activeLayerId:
+          state.activeLayerId === action.id
+            ? (layers[0]?.id ?? null)
+            : state.activeLayerId,
+        selectedLayerId:
+          state.selectedLayerId === action.id ? null : state.selectedLayerId,
+      };
+    }
+
+    case "transform-layer": {
+      const { objects, changed } = applyLayerTransform(
+        state.objects,
+        state.layers,
+        action.layerId,
+        {
+          translation: action.translation,
+          rotation: action.rotation,
+          scale: action.scale,
+        },
+      );
+      if (changed === 0) return state;
+      return { ...state, objects };
+    }
 
     default:
       return state;

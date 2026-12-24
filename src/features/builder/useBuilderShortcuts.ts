@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import {
   createDuplicateObject,
+  isObjectLocked,
   useBuilder,
   type WorldFacing,
 } from "../../state/builder";
@@ -90,6 +91,9 @@ export function useBuilderShortcuts(): void {
         if (!selected) return;
 
         event.preventDefault();
+        // Locked elements (or elements in a locked layer) are refused by the
+        // reducer too; bailing here keeps the shortcut from looking active.
+        if (isObjectLocked(selected, state.layers)) return;
         dispatch({
           type: "add-object",
           object: createDuplicateObject(selected, state.objects),
@@ -100,9 +104,13 @@ export function useBuilderShortcuts(): void {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       if (key === "delete" || key === "backspace") {
-        if (!state.selectedId) return;
+        const selected = state.objects.find(
+          (object) => object.id === state.selectedId,
+        );
+        if (!selected) return;
         event.preventDefault();
-        dispatch({ type: "remove-object", id: state.selectedId });
+        if (isObjectLocked(selected, state.layers)) return;
+        dispatch({ type: "remove-object", id: selected.id });
         return;
       }
 
@@ -116,7 +124,7 @@ export function useBuilderShortcuts(): void {
             state.activeTool === "paint")
         ) {
           dispatch({ type: "set-tool", tool: "select" });
-        } else if (state.selectedId) {
+        } else if (state.selectedId || state.selectedLayerId) {
           dispatch({ type: "select-object", id: null });
         }
         return;

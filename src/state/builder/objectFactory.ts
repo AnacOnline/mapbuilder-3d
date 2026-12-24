@@ -75,6 +75,8 @@ export interface SceneObjectOverrides {
   size?: Partial<SceneSize>;
   color?: ObjectColor;
   visible?: boolean;
+  layerId?: string | null;
+  locked?: boolean;
 }
 
 /**
@@ -94,6 +96,8 @@ export function createSceneObject(
     name: nextObjectName(kind, objects),
     kind,
     color: overrides.color ?? DEFAULT_COLOR[kind],
+    layerId: overrides.layerId ?? null,
+    locked: overrides.locked ?? false,
     position: {
       x: 0,
       y: getRestingY(kind, size, scale.y),
@@ -117,8 +121,10 @@ export function createPlacementObject(
   objects: readonly SceneObject[],
   point: { x: number; z: number },
   baseY = 0,
+  layerId: string | null = null,
 ): SceneObject {
   const object = createSceneObject(kind, objects, {
+    layerId,
     position: { x: point.x, z: point.z },
   });
 
@@ -130,7 +136,7 @@ export function createPlacementObject(
   };
 }
 
-/** Copy an object, nudged one grid cell and selected for quick iteration. */
+/** Copy an object into the same layer, nudged one grid cell. */
 export function createDuplicateObject(
   source: SceneObject,
   objects: readonly SceneObject[],
@@ -140,6 +146,7 @@ export function createDuplicateObject(
     size: source.size,
     scale: source.scale,
     rotation: source.rotation,
+    layerId: source.layerId,
     position: {
       x: round(source.position.x + 1),
       y: source.position.y,
@@ -175,6 +182,7 @@ export function createExtrusionObject(
 
   return createSceneObject("extrusion", objects, {
     color: source.color,
+    layerId: source.layerId,
     size: {
       width: footprintWidth,
       height: round(safeHeight, 2),

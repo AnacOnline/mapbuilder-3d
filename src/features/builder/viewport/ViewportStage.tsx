@@ -7,7 +7,11 @@ import {
   type RefObject,
 } from "react";
 import { Camera, Sun, TriangleAlert } from "lucide-react";
-import { createPlacementObject, useBuilder } from "../../../state/builder";
+import {
+  createPlacementObject,
+  findLayer,
+  useBuilder,
+} from "../../../state/builder";
 import { sampleTerrainSupportY } from "../../../terrain";
 import {
   createViewportEngine,
@@ -74,6 +78,8 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
     !isExploring &&
     (state.activeTool === "plane" || state.activeTool === "shape");
   const isPainting = !isExploring && state.activeTool === "paint";
+  const activeLayer = findLayer(state.layers, state.activeLayerId);
+  const placementBlocked = activeLayer?.locked === true;
   // While exploring, the active explorer is drawn at the live Explore cell.
   const displayCharacters = useMemo(
     () => getExploreCharacters(state.world.characters, state.world.explore),
@@ -106,6 +112,8 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
             id: objectId,
             changes: { ...transform },
           }),
+        onLayerTransformCommit: (layerId, transform) =>
+          dispatch({ type: "transform-layer", layerId, ...transform }),
         onPlace: (point: GroundPoint) => {
           const current = stateRef.current;
           const kind =
@@ -123,6 +131,7 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
               current.objects,
               point,
               baseY,
+              current.activeLayerId,
             ),
           });
         },
@@ -164,10 +173,20 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
     };
   }, [dispatch, memoryRef]);
 
-  // Reconcile Three.js meshes with the scene objects owned by React state.
+  // Reconcile Three.js meshes with the scene objects and layers owned by React state.
   useEffect(() => {
-    engineRef.current?.syncScene(state.objects, state.selectedId);
-  }, [state.objects, state.selectedId]);
+    engineRef.current?.syncScene(
+      state.objects,
+      state.layers,
+      state.selectedId,
+      state.selectedLayerId,
+    );
+  }, [
+    state.objects,
+    state.layers,
+    state.selectedId,
+    state.selectedLayerId,
+  ]);
 
   // Swap the terrain heightfield whenever a worker result or toggle lands.
   useEffect(() => {
@@ -281,7 +300,9 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
               <div className="viewport-stage__overlay viewport-stage__overlay--tool">
                 <ToolIcon size={12} aria-hidden="true" />
                 {isPlacing
-                  ? `${activeTool.label} · click ground`
+                  ? placementBlocked
+                    ? `${activeTool.label} · layer locked`
+                    : `${activeTool.label} · click ground`
                   : isPainting
                     ? `${activeTool.label} · ${brush.label}`
                     : activeTool.label}

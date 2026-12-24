@@ -139,6 +139,17 @@ export interface SceneSize {
 }
 
 /**
+ * Named group of scene objects. Layers order the outliner, share visibility
+ * and lock switches and act as one transform target (bulk move/rotate/scale).
+ */
+export interface Layer {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+}
+
+/**
  * Plain description of one object in the scene. React state owns these
  * values; the Three.js engine reconciles its meshes from them.
  */
@@ -147,6 +158,10 @@ export interface SceneObject {
   name: string;
   kind: SceneObjectKind;
   color: ObjectColor;
+  /** Layer that groups this object, or null when ungrouped (excluded). */
+  layerId: string | null;
+  /** Per-element lock; blocks transforms, deletion and removal from a layer. */
+  locked: boolean;
   /** World-space centre of the object. */
   position: SceneVector3;
   /** Euler rotation in degrees (easier to read than radians in the UI). */
@@ -172,6 +187,7 @@ export interface ProjectData {
     settings: TerrainSettings;
   };
   world: ProjectWorldData;
+  layers: Layer[];
   objects: SceneObject[];
 }
 
@@ -189,6 +205,12 @@ export interface BuilderState {
   extrudeHeight: number;
   terrain: TerrainState;
   world: WorldState;
+  /** Scene layers in display order. Objects reference one by `layerId`. */
+  layers: Layer[];
+  /** Layer that receives new objects and is highlighted in the tree. */
+  activeLayerId: string | null;
+  /** Layer selected as one transform target (mutually exclusive with selectedId). */
+  selectedLayerId: string | null;
   objects: SceneObject[];
   selectedId: string | null;
 }
@@ -240,4 +262,19 @@ export type BuilderAction =
   | { type: "select-object"; id: string | null }
   | { type: "remove-object"; id: string }
   | { type: "update-object"; id: string; changes: SceneObjectPatch }
-  | { type: "toggle-object-visibility"; id: string };
+  | { type: "toggle-object-visibility"; id: string }
+  | { type: "set-object-locked"; id: string; locked: boolean }
+  | { type: "move-object-to-layer"; id: string; layerId: string | null }
+  | { type: "select-layer"; id: string | null }
+  | { type: "add-layer"; layer: Layer }
+  | { type: "rename-layer"; id: string; name: string }
+  | { type: "set-layer-visibility"; id: string; visible: boolean }
+  | { type: "set-layer-locked"; id: string; locked: boolean }
+  | { type: "remove-layer"; id: string }
+  | {
+      type: "transform-layer";
+      layerId: string;
+      translation?: Partial<SceneVector3>;
+      rotation?: Partial<SceneVector3>;
+      scale?: Partial<SceneVector3>;
+    };
