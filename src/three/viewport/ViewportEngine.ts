@@ -336,6 +336,11 @@ export class ViewportEngine {
       : this.controls.target.clone();
     const offset = this.camera.position.clone().sub(focus);
     if (offset.lengthSq() < 1e-6) offset.set(0.49, 0.55, 0.7);
+    // Raise low viewing angles so explorers stay visible behind maze walls.
+    const horizontal = Math.hypot(offset.x, offset.z);
+    if (horizontal > 1e-4 && offset.y < horizontal * 0.95) {
+      offset.y = horizontal * 0.95;
+    }
     offset.setLength(
       MathUtils.clamp(
         offset.length(),

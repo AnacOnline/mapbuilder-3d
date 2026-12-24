@@ -145,7 +145,15 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
     // still reframes the camera once the 3D stage comes back.
     const memory = memoryRef.current;
     lastFocusTokenRef.current = memory.seenFocusToken;
-    if (memory.pose) engine.setCameraPose(memory.pose);
+    // If Explore ended while the 3D stage was hidden in 2D, the saved
+    // pre-explore editing pose is the right place to land, not the follow pose.
+    const endIn2D = memory.explorePose !== null && !stateRef.current.world.explore;
+    const restoringPose = endIn2D ? memory.explorePose : memory.pose;
+    if (restoringPose) engine.setCameraPose(restoringPose);
+    if (endIn2D) {
+      memory.pose = memory.explorePose;
+      memory.explorePose = null;
+    }
     engineRef.current = engine;
 
     return () => {
