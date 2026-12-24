@@ -5,6 +5,28 @@ export {
   MAX_PROJECT_NAME_LENGTH,
   createEmptyWorldState,
 } from "./initialState";
+export {
+  CLEARED_HISTORY_LABEL,
+  HISTORY_COALESCE_WINDOW_MS,
+  INITIAL_HISTORY_LABEL,
+  MAX_EMBEDDED_HISTORY_ENTRIES,
+  MAX_HISTORY_ENTRIES,
+  NEW_PROJECT_HISTORY_LABEL,
+  OPENED_PROJECT_HISTORY_LABEL,
+  applyHistoryDocument,
+  createEmbeddedHistorySnapshot,
+  createHistoryDocument,
+  describeHistoryAction,
+  getHistoryCoalesceKey,
+  historyDocumentsEqual,
+  type HistorySource,
+} from "./history";
+export {
+  SESSION_AUTOSAVE_DELAY_MS,
+  SESSION_STORAGE_KEY,
+  flushBuilderSession,
+  saveBuilderSession,
+} from "./sessionStorage";
 export { useBuilder } from "./useBuilder";
 export {
   DEFAULT_LAYER_ID,
@@ -47,6 +69,11 @@ export type {
   CharacterPatch,
   CharacterStyle,
   ExploreState,
+  HistoryDocument,
+  HistoryEntry,
+  HistorySnapshot,
+  HistorySnapshotEntry,
+  HistoryState,
   InspectorTab,
   Layer,
   ObjectColor,

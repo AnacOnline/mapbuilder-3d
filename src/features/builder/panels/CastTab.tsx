@@ -330,7 +330,7 @@ export function CastTab() {
         }
         description={
           pendingRemove
-            ? `${getCharacterDisplayName(pendingRemove)} will be removed from the map and the project file. Other tiles and scene objects stay untouched. This can't be undone.`
+            ? `${getCharacterDisplayName(pendingRemove)} will be removed from the map and the project file. Other tiles and scene objects stay untouched. You can undo this from the top bar.`
             : ""
         }
         confirmLabel="Remove character"

@@ -2,21 +2,29 @@ import {
   DEFAULT_EXTRUDE_HEIGHT,
   DEFAULT_PROJECT_NAME,
   MAX_PROJECT_NAME_LENGTH,
-  type BuilderState,
-  type CharacterStyle,
-  type Layer,
-  type ObjectColor,
-  type PrimitiveShape,
-  type ProjectData,
-  type ProjectWorldData,
-  type SceneObject,
-  type SceneObjectKind,
-  type SceneSize,
-  type SceneVector3,
-  type WorldCharacter,
-  type WorldFacing,
-  type WorldGridSize,
-} from "../state/builder";
+} from "../state/builder/initialState";
+import {
+  MAX_HISTORY_ENTRIES,
+  createEmbeddedHistorySnapshot,
+  createHistoryDocument,
+} from "../state/builder/history";
+import type {
+  BuilderState,
+  CharacterStyle,
+  HistorySnapshot,
+  Layer,
+  ObjectColor,
+  PrimitiveShape,
+  ProjectData,
+  ProjectWorldData,
+  SceneObject,
+  SceneObjectKind,
+  SceneSize,
+  SceneVector3,
+  WorldCharacter,
+  WorldFacing,
+  WorldGridSize,
+} from "../state/builder/types";
 import {
   DEFAULT_LAYER_ID,
   MAX_LAYERS,
@@ -66,6 +74,11 @@ export interface ProjectFile extends ProjectData {
   format: typeof PROJECT_FILE_FORMAT;
   version: typeof PROJECT_FILE_VERSION;
   savedAt: string;
+  /**
+   * Recent undo steps ending at the saved state. Optional: files saved before
+   * history existed, or with no steps to undo, simply omit it.
+   */
+  history?: HistorySnapshot;
 }
 
 /** Expected validation/read failures, safe to show directly to the user. */
@@ -151,35 +164,18 @@ function createLoadedCharacterId(
   return id;
 }
 
-/** Build a clean, plain-object project snapshot from live builder state. */
+/**
+ * Build a clean, plain-object project snapshot from live builder state,
+ * including a trimmed embed of the undo steps leading to the current state.
+ */
 export function createProjectFile(state: BuilderState): ProjectFile {
+  const embeddedHistory = createEmbeddedHistorySnapshot(state.history);
   return {
     format: PROJECT_FILE_FORMAT,
     version: PROJECT_FILE_VERSION,
     savedAt: new Date().toISOString(),
-    projectName: state.projectName,
-    activeShape: state.activeShape,
-    extrudeHeight: state.extrudeHeight,
-    terrain: {
-      enabled: state.terrain.enabled,
-      settings: { ...state.terrain.settings },
-    },
-    world: {
-      gridSize: state.world.gridSize,
-      rows: encodeWorldRows(state.world.cells, state.world.gridSize),
-      characters: state.world.characters.map((character) => ({
-        ...character,
-      })),
-      activeCharacterId: state.world.activeCharacterId,
-    },
-    layers: state.layers.map((layer) => ({ ...layer })),
-    objects: state.objects.map((object) => ({
-      ...object,
-      position: { ...object.position },
-      rotation: { ...object.rotation },
-      scale: { ...object.scale },
-      size: { ...object.size },
-    })),
+    ...createHistoryDocument(state),
+    ...(embeddedHistory ? { history: embeddedHistory } : {}),
   };
 }
 
@@ -534,10 +530,152 @@ function parseProjectWorld(raw: unknown): ProjectWorldData {
   return { gridSize, rows, characters, activeCharacterId };
 }
 
+interface ProjectFieldsOptions {
+  /** v1 files predate the tile world and open with an empty grid. */
+  legacyWorld: boolean;
+  /** v1/v2 files predate layers; their objects join one default layer. */
+  legacyLayers: boolean;
+}
+
+/** Validate the document fields shared by project files and history steps. */
+function parseProjectFields(
+  raw: Record<string, unknown>,
+  options: ProjectFieldsOptions,
+): ProjectData {
+  if (raw.projectName !== undefined && typeof raw.projectName !== "string") {
+    throw new ProjectFileError("The project name in this file is not valid.");
+  }
+  const projectName =
+    typeof raw.projectName === "string" && raw.projectName.trim().length > 0
+      ? raw.projectName.trim().slice(0, MAX_PROJECT_NAME_LENGTH)
+      : DEFAULT_PROJECT_NAME;
+
+  if (!includes(PRIMITIVE_SHAPES, raw.activeShape)) {
+    throw new ProjectFileError(
+      "The active shape in this project is not one of the supported shapes.",
+    );
+  }
+
+  const extrudeHeight =
+    Math.round(
+      clamp(readFinite(raw.extrudeHeight, "Extrusion height"), 0.1, 12) * 100,
+    ) / 100;
+
+  if (!Array.isArray(raw.objects)) {
+    throw new ProjectFileError("The object list in this project is missing.");
+  }
+  if (raw.objects.length > MAX_PROJECT_OBJECTS) {
+    throw new ProjectFileError(
+      `This project contains more than ${MAX_PROJECT_OBJECTS} objects, which is too many to open here.`,
+    );
+  }
+
+  const layers = parseProjectLayers(raw.layers, options.legacyLayers);
+  const layerContext: ObjectLayerContext = {
+    hasLayerFields: !options.legacyLayers,
+    layerIds: new Set(layers.map((layer) => layer.id)),
+    defaultLayerId: options.legacyLayers
+      ? (layers[0]?.id ?? DEFAULT_LAYER_ID)
+      : null,
+  };
+
+  const ids = new Set<string>();
+  const objects = raw.objects.map((entry, index) =>
+    parseProjectObject(entry, index + 1, ids, layerContext),
+  );
+
+  return {
+    projectName,
+    activeShape: raw.activeShape as PrimitiveShape,
+    extrudeHeight:
+      Number.isFinite(extrudeHeight) && extrudeHeight > 0
+        ? extrudeHeight
+        : DEFAULT_EXTRUDE_HEIGHT,
+    terrain: parseProjectTerrain(raw.terrain),
+    world: options.legacyWorld
+      ? createLegacyWorld()
+      : parseProjectWorld(raw.world),
+    layers,
+    objects,
+  };
+}
+
+const MAX_HISTORY_LABEL_LENGTH = 80;
+/** Upper bound on steps embedded in one project file (writer uses fewer). */
+const MAX_FILE_HISTORY_ENTRIES = 16;
+
+/**
+ * Validate a serialized timeline: browser sessions and embedded project
+ * history share this exact snapshot shape. Each entry's document is parsed
+ * with the same strict project validators, so a restored step can never carry
+ * malformed objects, layers or tile rows into the editor.
+ */
+export function parseHistorySnapshot(raw: unknown): HistorySnapshot {
+  if (!isRecord(raw)) {
+    throw new ProjectFileError("The saved history is missing or damaged.");
+  }
+  const { entries, cursor } = raw;
+  if (!Array.isArray(entries) || entries.length === 0) {
+    throw new ProjectFileError("The saved history has no steps.");
+  }
+  if (entries.length > MAX_HISTORY_ENTRIES) {
+    throw new ProjectFileError("The saved history has too many steps.");
+  }
+  if (
+    typeof cursor !== "number" ||
+    !Number.isInteger(cursor) ||
+    cursor < 0 ||
+    cursor >= entries.length
+  ) {
+    throw new ProjectFileError("The saved history position is not valid.");
+  }
+
+  const parsed = entries.map((entry, index) => {
+    const fallbackLabel = `History step ${index + 1}`;
+    if (!isRecord(entry)) {
+      throw new ProjectFileError(`${fallbackLabel} is not valid.`);
+    }
+    if (!isRecord(entry.document)) {
+      throw new ProjectFileError(`${fallbackLabel} has no state to restore.`);
+    }
+
+    const label =
+      typeof entry.label === "string" && entry.label.trim().length > 0
+        ? entry.label.trim().slice(0, MAX_HISTORY_LABEL_LENGTH)
+        : fallbackLabel;
+    const createdAt =
+      typeof entry.createdAt === "number" &&
+      Number.isFinite(entry.createdAt) &&
+      entry.createdAt > 0
+        ? entry.createdAt
+        : 0;
+
+    let document: ProjectData;
+    try {
+      document = parseProjectFields(entry.document, {
+        legacyWorld: false,
+        legacyLayers: false,
+      });
+    } catch (error) {
+      const reason =
+        error instanceof Error && error.message
+          ? error.message
+          : "invalid state";
+      throw new ProjectFileError(`${fallbackLabel} is damaged: ${reason}`);
+    }
+
+    return { label, createdAt, document };
+  });
+
+  return { cursor, entries: parsed };
+}
+
 /**
  * Parse and validate project file text. Everything is checked before the
  * caller replaces the current draft, and clear `ProjectFileError` messages
- * explain exactly which field is wrong when a file is damaged.
+ * explain exactly which field is wrong when a file is damaged. Embedded
+ * history is optional: a damaged timeline is ignored rather than blocking
+ * the project itself from opening.
  */
 export function parseProjectFile(text: string): ProjectFile {
   let raw: unknown;
@@ -567,67 +705,31 @@ export function parseProjectFile(text: string): ProjectFile {
   ) {
     throw new ProjectFileError("This project file version is not supported.");
   }
-  const legacyWorld = raw.version === 1;
-  const legacyLayers = raw.version !== PROJECT_FILE_VERSION;
 
-  if (raw.projectName !== undefined && typeof raw.projectName !== "string") {
-    throw new ProjectFileError("The project name in this file is not valid.");
+  const data = parseProjectFields(raw, {
+    legacyWorld: raw.version === 1,
+    legacyLayers: raw.version !== PROJECT_FILE_VERSION,
+  });
+
+  let history: HistorySnapshot | undefined;
+  if (raw.history !== undefined && raw.history !== null) {
+    try {
+      const parsed = parseHistorySnapshot(raw.history);
+      if (parsed.entries.length <= MAX_FILE_HISTORY_ENTRIES) {
+        history = parsed;
+      }
+    } catch {
+      // History is a convenience layer on top of the project document; a
+      // damaged timeline simply opens with a fresh single-step history.
+      history = undefined;
+    }
   }
-  const projectName =
-    typeof raw.projectName === "string" && raw.projectName.trim().length > 0
-      ? raw.projectName.trim().slice(0, MAX_PROJECT_NAME_LENGTH)
-      : DEFAULT_PROJECT_NAME;
-
-  if (!includes(PRIMITIVE_SHAPES, raw.activeShape)) {
-    throw new ProjectFileError(
-      "The active shape in this project is not one of the supported shapes.",
-    );
-  }
-
-  const extrudeHeight = Math.round(
-    clamp(
-      readFinite(raw.extrudeHeight, "Extrusion height"),
-      0.1,
-      12,
-    ) * 100,
-  ) / 100;
-
-  if (!Array.isArray(raw.objects)) {
-    throw new ProjectFileError("The object list in this project is missing.");
-  }
-  if (raw.objects.length > MAX_PROJECT_OBJECTS) {
-    throw new ProjectFileError(
-      `This project contains more than ${MAX_PROJECT_OBJECTS} objects, which is too many to open here.`,
-    );
-  }
-
-  const layers = parseProjectLayers(raw.layers, legacyLayers);
-  const layerContext: ObjectLayerContext = {
-    hasLayerFields: !legacyLayers,
-    layerIds: new Set(layers.map((layer) => layer.id)),
-    defaultLayerId: legacyLayers
-      ? (layers[0]?.id ?? DEFAULT_LAYER_ID)
-      : null,
-  };
-
-  const ids = new Set<string>();
-  const objects = raw.objects.map((entry, index) =>
-    parseProjectObject(entry, index + 1, ids, layerContext),
-  );
 
   return {
     format: PROJECT_FILE_FORMAT,
     version: PROJECT_FILE_VERSION,
     savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "",
-    projectName,
-    activeShape: raw.activeShape as PrimitiveShape,
-    extrudeHeight:
-      Number.isFinite(extrudeHeight) && extrudeHeight > 0
-        ? extrudeHeight
-        : DEFAULT_EXTRUDE_HEIGHT,
-    terrain: parseProjectTerrain(raw.terrain),
-    world: legacyWorld ? createLegacyWorld() : parseProjectWorld(raw.world),
-    layers,
-    objects,
+    ...data,
+    ...(history ? { history } : {}),
   };
 }

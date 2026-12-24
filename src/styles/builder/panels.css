@@ -113,6 +113,10 @@
   line-height: 1.6;
 }
 
+.panel-hint--flush {
+  margin: 0;
+}
+
 .panel-footer {
   display: flex;
   flex: 0 0 auto;

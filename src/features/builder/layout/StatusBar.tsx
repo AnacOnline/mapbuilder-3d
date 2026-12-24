@@ -48,6 +48,11 @@ export function StatusBar() {
   const exploring = state.world.explore !== null;
   const hints = getContextHints(state.activeTool, state.viewMode, exploring);
   const tileCount = summarizeWorld(state.world.cells).tiles;
+  const undoCount = state.history.cursor;
+  const redoCount = Math.max(
+    0,
+    state.history.timeline.length - 1 - state.history.cursor,
+  );
 
   return (
     <footer className="builder-statusbar">
@@ -56,6 +61,13 @@ export function StatusBar() {
         <span>{exploring ? "Exploring" : "Ready"}</span>
         <span className="builder-statusbar__sep" aria-hidden="true" />
         <span>Tool: {exploring ? "Explore" : activeTool.label}</span>
+        <span className="builder-statusbar__sep" aria-hidden="true" />
+        <span
+          className="builder-statusbar__history"
+          title="Undo / redo steps in the history timeline"
+        >
+          Undo {undoCount} · Redo {redoCount}
+        </span>
       </div>
 
       <div className="builder-statusbar__group builder-statusbar__group--hints">

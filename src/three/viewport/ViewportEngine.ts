@@ -96,7 +96,7 @@ export interface ViewportCallbacks {
   /** Fired when the shape or plane tool clicks the ground. */
   onPlace: (point: GroundPoint) => void;
   /** Fired when the Tiles tool paints a grid cell (press, then each new cell). */
-  onPaintCell: (col: number, row: number) => void;
+  onPaintCell: (col: number, row: number, strokeId: string) => void;
 }
 
 const GIZMO_MODES: Partial<Record<BuilderTool, TransformControlsMode>> = {
@@ -156,6 +156,9 @@ export class ViewportEngine {
   private characters: WorldCharactersSurface | null = null;
   /** Pointer currently painting tiles, or null when not in a paint stroke. */
   private paintPointerId: number | null = null;
+  /** Shared by every cell painted during one press-drag-release stroke. */
+  private paintStrokeId: string | null = null;
+  private paintStrokeCounter = 0;
   private lastPaintedCell: WorldCell | null = null;
 
   /** Character followed by the Explore camera, or null while editing. */
@@ -592,13 +595,15 @@ export class ViewportEngine {
       if (!cell) return;
 
       this.paintPointerId = event.pointerId;
+      const strokeId = `paint-${Date.now().toString(36)}-${this.paintStrokeCounter++}`;
+      this.paintStrokeId = strokeId;
       this.lastPaintedCell = cell;
       try {
         this.renderer.domElement.setPointerCapture(event.pointerId);
       } catch {
         // Pointer capture is an optimisation; painting still works without it.
       }
-      this.callbacks.onPaintCell(cell.col, cell.row);
+      this.callbacks.onPaintCell(cell.col, cell.row, strokeId);
       return;
     }
 
@@ -621,12 +626,14 @@ export class ViewportEngine {
     this.worldSurface?.setHover(cell);
 
     if (this.paintPointerId !== event.pointerId || !cell) return;
+    const strokeId = this.paintStrokeId;
+    if (!strokeId) return;
 
     const last = this.lastPaintedCell;
     if (last && last.col === cell.col && last.row === cell.row) return;
 
     this.lastPaintedCell = cell;
-    this.callbacks.onPaintCell(cell.col, cell.row);
+    this.callbacks.onPaintCell(cell.col, cell.row, strokeId);
   };
 
   private readonly handlePointerLeave = (): void => {
@@ -665,6 +672,7 @@ export class ViewportEngine {
 
   private endPaintStroke(): void {
     this.paintPointerId = null;
+    this.paintStrokeId = null;
     this.lastPaintedCell = null;
   }
 

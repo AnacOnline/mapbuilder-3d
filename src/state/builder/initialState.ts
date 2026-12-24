@@ -1,5 +1,6 @@
 import { DEFAULT_TERRAIN_SETTINGS } from "../../terrain/settings";
 import { WORLD_DEFAULT_GRID_SIZE, createEmptyWorldCells } from "../../world";
+import { createHistoryDocument, createInitialHistory } from "./history";
 import { DEFAULT_LAYER_ID, createDefaultLayers } from "./layers";
 import type { BuilderState, WorldState } from "./types";
 
@@ -30,7 +31,7 @@ export function createInitialBuilderState(): BuilderState {
   const isWideScreen =
     typeof window !== "undefined" && window.matchMedia(WIDE_SCREEN_QUERY).matches;
 
-  return {
+  const base: Omit<BuilderState, "history"> = {
     projectName: DEFAULT_PROJECT_NAME,
     activeTool: "select",
     viewMode: "3d",
@@ -61,5 +62,10 @@ export function createInitialBuilderState(): BuilderState {
     selectedLayerId: null,
     objects: [],
     selectedId: null,
+  };
+
+  return {
+    ...base,
+    history: createInitialHistory(createHistoryDocument(base)),
   };
 }

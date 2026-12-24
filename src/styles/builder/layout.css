@@ -96,6 +96,16 @@
   color: var(--color-text);
 }
 
+.builder-topbar__history {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.builder-topbar__label {
+  white-space: nowrap;
+}
+
 /* --------------------------------------------------------------------------
    Tool rail
    -------------------------------------------------------------------------- */
@@ -298,6 +308,19 @@
     font-size: 0.78rem;
   }
 
+  /* On phones the Export and Overview actions collapse to icon buttons so
+     Undo / Redo / History stay reachable without crowding the bar. */
+  .builder-topbar .builder-topbar__export,
+  .builder-topbar .builder-topbar__overview {
+    width: 32px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .builder-topbar__label {
+    display: none;
+  }
+
   .builder-topbar__badge,
   .builder-topbar__divider {
     display: none;
@@ -309,7 +332,8 @@
   }
 
   .builder-statusbar__group:last-child .builder-statusbar__sep,
-  .builder-statusbar__group:last-child span:last-child {
+  .builder-statusbar__group:last-child span:last-child,
+  .builder-statusbar__history {
     display: none;
   }
 }

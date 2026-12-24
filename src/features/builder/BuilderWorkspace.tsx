@@ -21,9 +21,12 @@ export function BuilderWorkspace() {
 
   // The 3D stage unmounts while the 2D map is open; remember its camera pose
   // and framed world token so toggling back lands where the user left off.
+  // The token starts at 0 so a session restored with tiles, a resized grid or
+  // terrain off (focusToken 1) frames the world on its first mount; a fresh
+  // workspace uses token 0 and keeps the default island view.
   const viewportMemoryRef = useRef<ViewportMemory>({
     pose: null,
-    seenFocusToken: state.world.focusToken,
+    seenFocusToken: 0,
     explorePose: null,
   });
 

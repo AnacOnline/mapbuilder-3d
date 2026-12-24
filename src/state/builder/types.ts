@@ -191,6 +191,56 @@ export interface ProjectData {
   objects: SceneObject[];
 }
 
+/* --------------------------------------------------------------------------
+   History (undo timeline + session persistence)
+   -------------------------------------------------------------------------- */
+
+/**
+ * Persistent slice of the editor recorded in the undo timeline. It matches
+ * `ProjectData` exactly, so a step can be embedded in a project file or saved
+ * in browser storage and reopened without a second format.
+ */
+export type HistoryDocument = ProjectData;
+
+/** One recorded step without its runtime-only id. */
+export interface HistorySnapshotEntry {
+  label: string;
+  /** Epoch milliseconds of the step (or of its latest coalesced edit). */
+  createdAt: number;
+  document: HistoryDocument;
+}
+
+/**
+ * Serializable timeline bundle: entries oldest → newest and the index of the
+ * applied one. Embedded in `.mapbuilder.json` files and browser sessions.
+ */
+export interface HistorySnapshot {
+  cursor: number;
+  entries: HistorySnapshotEntry[];
+}
+
+/** One recorded step kept in reducer state. */
+export interface HistoryEntry extends HistorySnapshotEntry {
+  id: string;
+}
+
+export interface HistoryState {
+  /** Ordered steps; `timeline[cursor]` is the state currently applied. */
+  timeline: HistoryEntry[];
+  cursor: number;
+  /** Bumped whenever the timeline or cursor changes, so autosave reacts. */
+  revision: number;
+  /** True right after a browser session restored a draft with real steps. */
+  restoredFromSession: boolean;
+  /** When the browser session was last written, or null if it failed. */
+  savedAt: number | null;
+  /** Timeline revision captured by the last successful session write. */
+  savedRevision: number | null;
+  /** Signature of the last edit, used to merge rapid typing into one step. */
+  coalesceKey: string | null;
+  coalesceAt: number;
+}
+
 export interface BuilderState {
   projectName: string;
   activeTool: BuilderTool;
@@ -213,6 +263,8 @@ export interface BuilderState {
   selectedLayerId: string | null;
   objects: SceneObject[];
   selectedId: string | null;
+  /** Undo timeline, coalescing bookkeeping and autosave status. */
+  history: HistoryState;
 }
 
 export type BuilderAction =
@@ -248,6 +300,8 @@ export type BuilderAction =
       row: number;
       /** Optional explicit tile; defaults to the active brush's tile. */
       kind?: WorldTileKind;
+      /** Shared by every cell of one drag so the stroke is a single step. */
+      strokeId?: string;
     }
   | { type: "add-character" }
   | { type: "select-character"; id: string }
@@ -257,7 +311,17 @@ export type BuilderAction =
   | { type: "explore-move"; direction: WorldFacing }
   | { type: "explore-reset" }
   | { type: "explore-switch"; direction: 1 | -1 }
-  | { type: "load-project"; project: ProjectData }
+  | {
+      type: "load-project";
+      project: ProjectData;
+      /** Steps embedded in the opened file; omitted for files without history. */
+      history?: HistorySnapshot | null;
+    }
+  | { type: "undo" }
+  | { type: "redo" }
+  | { type: "jump-history"; index: number }
+  | { type: "clear-history" }
+  | { type: "mark-session-saved"; savedAt: number | null; revision: number }
   | { type: "add-object"; object: SceneObject }
   | { type: "select-object"; id: string | null }
   | { type: "remove-object"; id: string }

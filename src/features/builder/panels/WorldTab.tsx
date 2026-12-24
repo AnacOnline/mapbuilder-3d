@@ -205,7 +205,7 @@ export function WorldTab() {
         }
         description={
           pendingLayout
-            ? `This replaces the current tile map and characters with the ${pendingLayout.label} prototype (${pendingLayout.meta}). Scene objects stay untouched. This can't be undone.`
+            ? `This replaces the current tile map and characters with the ${pendingLayout.label} prototype (${pendingLayout.meta}). Scene objects stay untouched. You can undo this from the top bar.`
             : ""
         }
         confirmLabel="Use layout"
@@ -231,7 +231,7 @@ export function WorldTab() {
           summary.tiles === 1 ? "tile" : "tiles"
         } and ${world.characters.length} ${
           world.characters.length === 1 ? "character" : "characters"
-        } from the grid. Scene objects stay untouched. This can't be undone.`}
+        } from the grid. Scene objects stay untouched. You can undo this from the top bar.`}
         confirmLabel="Clear tile map"
         cancelLabel="Keep tiles"
         tone="danger"

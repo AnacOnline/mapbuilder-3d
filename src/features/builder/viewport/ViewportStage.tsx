@@ -135,8 +135,8 @@ export function ViewportStage({ memoryRef }: ViewportStageProps) {
             ),
           });
         },
-        onPaintCell: (col, row) =>
-          dispatch({ type: "paint-world-cell", col, row }),
+        onPaintCell: (col, row, strokeId) =>
+          dispatch({ type: "paint-world-cell", col, row, strokeId }),
       });
     } catch (error) {
       container.replaceChildren();

@@ -84,7 +84,23 @@ export function useBuilderShortcuts(): void {
 
       if (event.repeat) return;
 
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "d") {
+      const primaryModifier =
+        (event.ctrlKey || event.metaKey) && !event.altKey;
+
+      if (primaryModifier && key === "z") {
+        event.preventDefault();
+        // Ctrl/Cmd+Shift+Z redoes; Ctrl/Cmd+Z steps back.
+        dispatch({ type: event.shiftKey ? "redo" : "undo" });
+        return;
+      }
+
+      if (primaryModifier && key === "y") {
+        event.preventDefault();
+        dispatch({ type: "redo" });
+        return;
+      }
+
+      if (primaryModifier && key === "d") {
         const selected = state.objects.find(
           (object) => object.id === state.selectedId,
         );

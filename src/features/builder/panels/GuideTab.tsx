@@ -96,6 +96,17 @@ export function GuideTab() {
         </dl>
       </section>
 
+      <section className="panel-section" aria-labelledby="history-guide-heading">
+        <div className="panel-section__header">
+          <span id="history-guide-heading">History &amp; autosave</span>
+        </div>
+        <p className="panel-hint panel-hint--flush">
+          Every edit joins the undo timeline. The draft, recent steps and
+          workspace layout are autosaved in this browser; exported project
+          files embed the latest steps so reopening them keeps undo history too.
+        </p>
+      </section>
+
       <section className="panel-section" aria-labelledby="tools-heading">
         <div className="panel-section__header">
           <span id="tools-heading">Tools</span>
@@ -120,7 +131,8 @@ export function GuideTab() {
 
       <p className="panel-hint">
         Pick a tool on the left, tweak the selection here, and keep the viewport
-        in the middle. Everything stays in this browser tab.
+        in the middle. Your draft and recent steps are autosaved in this
+        browser so a reload picks up where you left off.
       </p>
     </div>
   );

@@ -31,6 +31,7 @@ import {
 } from "../../../components/ui/SegmentedControl";
 import { ToggleSwitch } from "../../../components/ui/ToggleSwitch";
 import {
+  flushBuilderSession,
   getVisibleObjects,
   useBuilder,
   type TerrainStatus,
@@ -109,7 +110,7 @@ function getMapUnavailableMessage(
  * and `three/export` so this component only owns choices and feedback.
  */
 export function ExportDialog({ onClose }: ExportDialogProps) {
-  const { state } = useBuilder();
+  const { state, dispatch } = useBuilder();
   const { terrain, objects, layers, projectName } = state;
 
   const [tab, setTab] = useState<ExportTab>("map");
@@ -200,9 +201,21 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     tabRefs.current[next]?.focus();
   };
 
+  // Exports also checkpoint the browser session, so the downloaded result and
+  // the timeline that produced it never drift apart.
+  const flushSession = () => {
+    const savedAt = flushBuilderSession(state);
+    dispatch({
+      type: "mark-session-saved",
+      savedAt,
+      revision: state.history.revision,
+    });
+  };
+
   const handleMapExport = async () => {
     if (!terrainData || busy !== null) return;
     setFeedback(null);
+    flushSession();
     setBusy("map");
 
     const format = MAP2D_FORMATS[mapFormat];
@@ -239,6 +252,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
     if (!useTerrain && visibleObjects === 0) return;
 
     setFeedback(null);
+    flushSession();
     setBusy(modelFormat === "glb" ? "glb" : "obj");
 
     const exportScene = buildExportScene({

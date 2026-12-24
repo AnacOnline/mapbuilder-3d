@@ -34,9 +34,18 @@ interface StageSize {
 
 interface PaintStroke {
   pointerId: number;
+  /** Shared by every cell painted during one press-drag-release stroke. */
+  strokeId: string;
   /** Right-button strokes erase instead of using the active brush. */
   erase: boolean;
   last: WorldCell | null;
+}
+
+let paintStrokeSequence = 0;
+
+function createPaintStrokeId(): string {
+  paintStrokeSequence += 1;
+  return `paint2d-${Date.now().toString(36)}-${paintStrokeSequence}`;
 }
 
 /**
@@ -165,12 +174,13 @@ export function World2DStage() {
     setHoverErasing(erasing);
   };
 
-  const paintCell = (cell: WorldCell, erase: boolean) => {
+  const paintCell = (cell: WorldCell, erase: boolean, strokeId: string) => {
     dispatch({
       type: "paint-world-cell",
       col: cell.col,
       row: cell.row,
       kind: erase ? "void" : undefined,
+      strokeId,
     });
   };
 
@@ -190,9 +200,15 @@ export function World2DStage() {
       // Pointer capture is an optimisation; painting still works without it.
     }
 
-    strokeRef.current = { pointerId: event.pointerId, erase, last: cell };
+    const stroke: PaintStroke = {
+      pointerId: event.pointerId,
+      strokeId: createPaintStrokeId(),
+      erase,
+      last: cell,
+    };
+    strokeRef.current = stroke;
     updateHover(cell, erase);
-    paintCell(cell, erase);
+    paintCell(cell, erase, stroke.strokeId);
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -212,7 +228,7 @@ export function World2DStage() {
     }
 
     stroke.last = cell;
-    paintCell(cell, stroke.erase);
+    paintCell(cell, stroke.erase, stroke.strokeId);
   };
 
   const handlePointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {

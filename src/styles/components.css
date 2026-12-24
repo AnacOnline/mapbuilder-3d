@@ -434,6 +434,16 @@
   color: var(--color-text);
 }
 
+.icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.icon-btn:disabled:hover {
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
 .icon-btn.is-active {
   border-color: rgba(244, 172, 98, 0.24);
   background: var(--color-amber-soft);
