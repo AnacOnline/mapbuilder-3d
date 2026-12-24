@@ -1,0 +1,321 @@
+/* ==========================================================================
+   Builder workspace layout — app frame, top bar, tool rail, status bar.
+   Imported after panels.css and viewport.css so responsive dock rules win.
+   ========================================================================== */
+
+.builder-app {
+  --rail-width: 52px;
+  --scene-panel-width: 244px;
+  --inspector-panel-width: 292px;
+  --topbar-height: 48px;
+  --statusbar-height: 28px;
+
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-bg-deep);
+}
+
+.builder-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Top bar
+   -------------------------------------------------------------------------- */
+
+.builder-topbar {
+  position: relative;
+  z-index: var(--z-header);
+  display: flex;
+  flex: 0 0 var(--topbar-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--topbar-height);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(180deg, #10211b 0%, #0b1814 100%);
+}
+
+.builder-topbar__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.builder-topbar__logo .logo__mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.builder-topbar__divider {
+  width: 1px;
+  height: 20px;
+  flex-shrink: 0;
+  background: var(--color-border);
+}
+
+.builder-topbar__project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.builder-topbar__name {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.builder-topbar__badge {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+}
+
+.builder-topbar .btn--ghost {
+  color: var(--color-text-muted);
+}
+
+.builder-topbar .btn--ghost:hover {
+  color: var(--color-text);
+}
+
+/* --------------------------------------------------------------------------
+   Tool rail
+   -------------------------------------------------------------------------- */
+
+.tool-rail {
+  display: flex;
+  flex: 0 0 var(--rail-width);
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: var(--rail-width);
+  padding: 10px 0;
+  border-right: 1px solid var(--color-border);
+  background: #0b1915;
+}
+
+.tool-rail__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tool-rail__divider {
+  width: 22px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--color-border);
+}
+
+.tool-rail__spacer {
+  flex: 1;
+}
+
+.tool-button {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.tool-button:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text);
+}
+
+.tool-button.is-active {
+  border-color: rgba(244, 172, 98, 0.24);
+  background: var(--color-amber-soft);
+  color: var(--color-amber-bright);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.tool-button:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+.tool-button::after {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 14px);
+  z-index: var(--z-overlay);
+  padding: 5px 9px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: #0a1713;
+  box-shadow: var(--shadow-chip);
+  color: var(--color-text-soft);
+  content: attr(data-tooltip);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+  white-space: nowrap;
+}
+
+.tool-button:hover::after,
+.tool-button:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* --------------------------------------------------------------------------
+   Status bar
+   -------------------------------------------------------------------------- */
+
+.builder-statusbar {
+  display: flex;
+  flex: 0 0 var(--statusbar-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--statusbar-height);
+  padding: 0 12px;
+  border-top: 1px solid var(--color-border);
+  background: #08120f;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.builder-statusbar__group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.builder-statusbar__dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-moss);
+  box-shadow: 0 0 0 3px rgba(121, 194, 163, 0.16);
+}
+
+.builder-statusbar__sep {
+  width: 1px;
+  height: 11px;
+  flex-shrink: 0;
+  background: var(--color-border-strong);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive docks
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  .builder-app {
+    --scene-panel-width: 224px;
+    --inspector-panel-width: 268px;
+  }
+}
+
+@media (max-width: 960px) {
+  .side-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 25;
+    width: min(300px, calc(100% - var(--rail-width)));
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.85);
+  }
+
+  .scene-panel {
+    left: var(--rail-width);
+    border-left: 0;
+  }
+
+  .inspector-panel {
+    right: 0;
+  }
+
+  .builder-statusbar__group--hints {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .builder-app {
+    --topbar-height: 44px;
+  }
+
+  .builder-topbar {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .builder-topbar__group {
+    gap: 4px;
+  }
+
+  .builder-topbar .btn--sm {
+    min-height: 32px;
+    padding: 0 9px;
+    gap: 6px;
+    font-size: 0.78rem;
+  }
+
+  .builder-topbar__badge,
+  .builder-topbar__divider {
+    display: none;
+  }
+
+  .builder-statusbar {
+    gap: 10px;
+    font-size: 0.58rem;
+  }
+
+  .builder-statusbar__group:last-child .builder-statusbar__sep,
+  .builder-statusbar__group:last-child span:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .builder-topbar__project {
+    display: none;
+  }
+}

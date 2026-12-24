@@ -12,5 +12,11 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
-  base: '/mapbuilder-3d/'
+  base: '/mapbuilder-3d/',
+  build: {
+    // The builder (Three.js + exporters) is lazy-loaded as its own ~760 kB chunk
+    // and only downloaded when someone opens /builder, so the default 500 kB
+    // warning no longer reflects first-load cost.
+    chunkSizeWarningLimit: 800,
+  },
 })

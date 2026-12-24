@@ -1,0 +1,578 @@
+/* ==========================================================================
+   Tile world — World tab, prototype cards, brush palette, world summaries
+   ========================================================================== */
+
+.world-note {
+  margin-top: 9px;
+  color: var(--color-text-faint);
+  font-size: 0.7rem;
+  line-height: 1.55;
+}
+
+/* Starter layout cards ---------------------------------------------------- */
+
+.world-prototypes {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.world-prototype {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  text-align: left;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.world-prototype:hover {
+  border-color: rgba(244, 172, 98, 0.36);
+  background: rgba(244, 172, 98, 0.07);
+}
+
+.world-prototype:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+.world-prototype__frame {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 8px,
+      rgba(255, 255, 255, 0.05) 8px 9px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 8px,
+      rgba(255, 255, 255, 0.05) 8px 9px
+    ),
+    #0a1814;
+}
+
+.world-prototype__thumb {
+  display: block;
+  width: 46px;
+  height: 46px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.world-prototype__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.world-prototype__title {
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.world-prototype:hover .world-prototype__title {
+  color: var(--color-amber-bright);
+}
+
+.world-prototype__meta {
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.world-prototype__desc {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+/* Tile brush palette ------------------------------------------------------ */
+
+.world-brushes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.world-brush {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--color-text-muted);
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.world-brush:hover {
+  border-color: var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text);
+}
+
+.world-brush.is-active {
+  border-color: rgba(244, 172, 98, 0.46);
+  background: var(--color-amber-soft);
+  color: var(--color-amber-bright);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.world-brush:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+.world-brush__swatch {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(
+    155deg,
+    var(--brush-color) 0%,
+    var(--brush-edge) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 -7px 9px -5px rgba(0, 0, 0, 0.4);
+  color: var(--brush-accent);
+}
+
+.world-brush__label {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Small tile illustrations drawn with the swatch's pseudo elements. */
+.world-brush--floor .world-brush__swatch::after {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.24);
+  border-radius: 2px;
+  content: "";
+}
+
+.world-brush--grass .world-brush__swatch::after {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--brush-accent);
+  box-shadow:
+    7px 5px 0 -1px var(--brush-accent),
+    -6px 6px 0 -1px var(--brush-accent),
+    1px -6px 0 -1px var(--brush-accent);
+  content: "";
+  opacity: 0.85;
+}
+
+.world-brush--road .world-brush__swatch::after {
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    180deg,
+    var(--brush-accent) 0 4px,
+    transparent 4px 8px
+  );
+  content: "";
+  opacity: 0.85;
+}
+
+.world-brush--wall .world-brush__swatch {
+  background: var(--brush-color);
+  box-shadow:
+    inset 0 6px 0 var(--brush-accent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 -8px 10px -6px rgba(0, 0, 0, 0.5);
+}
+
+.world-brush--wall .world-brush__swatch::after {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 5px,
+    rgba(0, 0, 0, 0.16) 5px 6px
+  );
+  content: "";
+}
+
+.world-brush--entry .world-brush__swatch::after,
+.world-brush--exit .world-brush__swatch::after {
+  width: 11px;
+  height: 13px;
+  border: 2px solid var(--brush-accent);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  box-sizing: border-box;
+  content: "";
+  opacity: 0.95;
+}
+
+.world-brush--house .world-brush__swatch {
+  background: var(--brush-accent);
+}
+
+.world-brush--house .world-brush__swatch::before {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-right: 8px solid transparent;
+  border-bottom: 9px solid var(--brush-color);
+  border-left: 8px solid transparent;
+  content: "";
+  filter: drop-shadow(0 1px 0 var(--brush-edge));
+  transform: translateX(-50%);
+}
+
+.world-brush--house .world-brush__swatch::after {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 5px;
+  height: 7px;
+  border-radius: 1px 1px 0 0;
+  background: var(--brush-edge);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.world-brush--erase .world-brush__swatch {
+  background: repeating-linear-gradient(
+    135deg,
+    #213830 0 5px,
+    #122520 5px 10px
+  );
+  color: #ffb0a6;
+}
+
+/* Swatch-only strip shared with the 2D view overlay. */
+.world-brushes--compact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+
+.world-brushes--compact .world-brush {
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(10, 22, 18, 0.78);
+}
+
+.world-brushes--compact .world-brush__swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.world-brush-desc {
+  margin-top: 9px;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.world-brush-desc strong {
+  color: var(--color-text-soft);
+  font-weight: 700;
+}
+
+.world-activate {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.world-active-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(244, 172, 98, 0.28);
+  border-radius: 8px;
+  background: var(--color-amber-soft);
+  color: var(--color-amber-bright);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.world-active-note svg {
+  flex-shrink: 0;
+}
+
+/* Tile map stats ---------------------------------------------------------- */
+
+.world-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.world-stat {
+  min-width: 0;
+  padding: 8px 4px 7px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  text-align: center;
+}
+
+.world-stat dt {
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.world-stat dd {
+  margin: 4px 0 0;
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.world-clear {
+  width: 100%;
+  margin-top: 11px;
+}
+
+/* Scene panel world summary card ------------------------------------------ */
+
+.world-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.world-card__thumb {
+  display: block;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  padding: 3px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 6px,
+      rgba(255, 255, 255, 0.045) 6px 7px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 6px,
+      rgba(255, 255, 255, 0.045) 6px 7px
+    ),
+    #0a1814;
+  image-rendering: pixelated;
+}
+
+.world-card__copy {
+  min-width: 0;
+}
+
+.world-card__title {
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.world-card__meta {
+  margin-top: 2px;
+  color: var(--color-text-faint);
+  font-size: 0.66rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.world-card__action {
+  width: 100%;
+  margin-top: 9px;
+}
+
+/* Viewport HUD for the tile brush ----------------------------------------- */
+
+.viewport-stage__brush {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid rgba(244, 172, 98, 0.26);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-glass);
+  color: var(--color-text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.viewport-stage__brush-chip {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  background: linear-gradient(
+    155deg,
+    var(--brush-color) 0%,
+    var(--brush-edge) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 640px) {
+  .viewport-stage__brush {
+    bottom: 42px;
+    font-size: 0.55rem;
+  }
+}
+
+/* ==========================================================================
+   2D map stage — full-bleed canvas, hover cell chip, floating brush palette
+   ========================================================================== */
+
+.world2d-stage {
+  background: #0a1613;
+}
+
+.world2d-host {
+  position: absolute;
+  inset: 0;
+}
+
+.world2d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+  cursor: default;
+}
+
+.world2d-canvas.is-over {
+  cursor: crosshair;
+}
+
+.world2d-palette {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding: 7px 9px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: var(--color-surface-glass);
+  box-shadow: 0 18px 38px -20px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(12px);
+  transform: translateX(-50%);
+}
+
+.world2d-palette__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 2px;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.world2d-palette__title {
+  color: var(--color-text-muted);
+}
+
+.world2d-palette__title strong {
+  color: var(--color-amber-bright);
+  font-weight: 700;
+}
+
+.world2d-palette__hint {
+  color: var(--color-text-faint);
+}
+
+@media (max-width: 640px) {
+  .world2d-palette {
+    bottom: 10px;
+    padding: 6px 7px 7px;
+  }
+
+  .world2d-palette__hint {
+    display: none;
+  }
+}

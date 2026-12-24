@@ -1,0 +1,74 @@
+/* ==========================================================================
+   Design tokens
+   Single source of truth for colour, type, spacing, radius and motion.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Typography */
+  --font-sans: "Segoe UI", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* Surfaces */
+  --color-bg: #0a1512;
+  --color-bg-deep: #07100d;
+  --color-bg-soft: #0d1b17;
+  --color-surface: #10221c;
+  --color-surface-raised: #142b23;
+  --color-surface-hover: #19352b;
+  --color-surface-glass: rgba(14, 30, 25, 0.82);
+
+  /* Text */
+  --color-text: #f4f0e6;
+  --color-text-soft: #cfdad3;
+  --color-text-muted: #9eb2a7;
+  --color-text-faint: #768c81;
+
+  /* Lines */
+  --color-border: rgba(232, 241, 235, 0.1);
+  --color-border-strong: rgba(232, 241, 235, 0.18);
+  --color-border-soft: rgba(232, 241, 235, 0.06);
+
+  /* Brand accents */
+  --color-amber: #f4ac62;
+  --color-amber-bright: #ffc382;
+  --color-amber-deep: #c67a3e;
+  --color-amber-ink: #1f160b;
+  --color-amber-soft: rgba(244, 172, 98, 0.14);
+
+  --color-teal: #7ad9d2;
+  --color-teal-soft: rgba(122, 217, 210, 0.12);
+  --color-moss: #79c2a3;
+  --color-moss-soft: rgba(121, 194, 163, 0.14);
+  --color-danger: #ff8b7e;
+  --color-danger-soft: rgba(255, 139, 126, 0.14);
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-soft: 0 20px 60px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 50px -28px rgba(0, 0, 0, 0.8);
+  --shadow-chip: 0 16px 34px -12px rgba(0, 0, 0, 0.65);
+
+  /* Layout */
+  --container-max: 1200px;
+  --container-pad: clamp(20px, 4vw, 44px);
+  --header-height: 76px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 160ms ease;
+  --transition-base: 240ms var(--ease-out);
+
+  /* Layers */
+  --z-header: 30;
+  --z-overlay: 60;
+}
